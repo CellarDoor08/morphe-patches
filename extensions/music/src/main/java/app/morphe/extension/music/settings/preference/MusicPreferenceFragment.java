@@ -19,6 +19,7 @@ import android.widget.Toolbar;
 
 import androidx.annotation.Nullable;
 
+import app.morphe.extension.music.patches.theme.LightThemePatch;
 import app.morphe.extension.music.settings.MusicActivityHook;
 import app.morphe.extension.music.settings.search.MusicSearchViewController;
 import app.morphe.extension.shared.Logger;
@@ -104,6 +105,9 @@ public class MusicPreferenceFragment extends ToolbarPreferenceFragment {
      */
     @Override
     protected void onPostToolbarSetup(Toolbar toolbar, Dialog preferenceScreenDialog) {
+        // The framework shows the dialog of a sub-page, which the patched calls do not reach.
+        LightThemePatch.onDialogShown(preferenceScreenDialog);
+
         if (MusicActivityHook.searchViewController != null
                 && MusicActivityHook.searchViewController.isSearchActive()) {
             toolbar.post(() -> MusicActivityHook.searchViewController.closeSearch());

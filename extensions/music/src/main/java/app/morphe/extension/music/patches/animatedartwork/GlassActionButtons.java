@@ -29,6 +29,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.music.shared.PlayerActionBar;
 import app.morphe.extension.music.shared.PlayerPage;
 import app.morphe.extension.shared.Logger;
@@ -103,6 +104,10 @@ public final class GlassActionButtons implements ViewTreeObserver.OnPreDrawListe
      */
     static void setPlayerThumbnail(ImageView thumbnail) {
         try {
+            // The light theme inverts the window, which turns the dark glass into a gray capsule
+            // with a dark rim, while the plain buttons of the app invert into light ones.
+            if (Settings.LIGHT_THEME.get()) return;
+
             INSTANCE.track(thumbnail);
         } catch (Exception ex) {
             Logger.printException(() -> "setPlayerThumbnail failure", ex);
