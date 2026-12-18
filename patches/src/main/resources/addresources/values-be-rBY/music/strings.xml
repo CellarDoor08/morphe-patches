@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">Паказвае плаваючы мініплэер у выглядзе закругленай празрыстай шклянай карткі</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Зліць з панэллю навігацыі</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Паказвае шкляны мініплэер і шкляную панэль навігацыі як адну шкляную картку. Патрабуецца шкляная панэль навігацыі</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Выкарыстоўваць звычайны мініплэер у тэкстах песень і каментарыях</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Паказвае стандартны мініплэер замест шклапанелі, пакуль адкрытыя тэксты песень, каментарыі або спіс чакання</string>
   <string name="morphe_music_miniplayer_glass_style_title">Стыль шклянага мініплэера</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Рэгулюйце радыус закруглення, адступы обложка, яркасць краю і празрыстасць шклянага мініплэера з папярэднім праглядам</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Адступы обложка</string>

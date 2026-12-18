@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">फ्लोटिंग मिनीप्लेअरला गोलाकार, अर्धपारदर्शक ग्लास कार्ड म्हणून दाखवते</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">नेव्हिगेशन बारसह विलीन करा</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">ग्लास मिनीप्लेअर आणि ग्लास नेव्हिगेशन बार एकच ग्लास कार्ड म्हणून दर्शवते. यासाठी ग्लास नेव्हिगेशन बार आवश्यक आहे</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">गीते आणि कमेंट्समध्ये सामान्य मिनीप्लेअर वापरा</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">गीते, कमेंट्स किंवा क्यू शीट उघडे असताना ग्लास कार्डऐवजी मानक मिनीप्लेअर दाखवा</string>
   <string name="morphe_music_miniplayer_glass_style_title">ग्लास मिनीप्लेअर शैली</string>
   <string name="morphe_music_miniplayer_glass_style_summary">ग्लास मिनीप्लेअरचा कॉर्नर रेडियस, आर्टवर्क पॅडिंग, रिम ब्राइटनेस आणि अपारदर्शकता प्रिव्ह्यूसह समायोजित करा</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">आर्टवर्क पॅडिंग</string>

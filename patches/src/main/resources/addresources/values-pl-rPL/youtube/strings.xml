@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Jakość filmu</string>
   <string name="morphe_cast_ad_free_quality_summary">Najwyższa jakość wysyłana do urządzenia Cast. Przy wolnym połączeniu odtwarzane są niższe jakości</string>
   <string name="morphe_cast_ad_free_stop">Zatrzymaj przesyłanie</string>
+  <string name="morphe_disable_tv_autoconnect_title">Wyłącz automatyczne łączenie z telewizorem</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Aplikacja nie łączy się automatycznie z telewizorem, który odtwarza wideo na tym samym koncie, i nie otwiera pilota do telewizora</string>
   <string name="morphe_restore_old_cast_behavior_title">Przywróć stare zachowanie przesyłania</string>
   <string name="morphe_restore_old_cast_behavior_summary">Sesja przesyłania pozostaje połączona po wybraniu innego filmu lub zamknięciu odtwarzacza, dzięki czemu filmy nadal odtwarzają się na telewizorze</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

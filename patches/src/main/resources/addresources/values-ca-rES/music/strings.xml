@@ -474,6 +474,8 @@ Pausar el crossfade per veure un vídeo musical pot deixar alguns vídeos en neg
   <string name="morphe_music_miniplayer_glass_summary">Mostra el minireproductor flotant com una targeta de vidre translúcida i arrodonada</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Fusionar amb la barra de navegació</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Mostra el miniplayer de vidre i la barra de navegació de vidre com una sola targeta de vidre. Requereix la barra de navegació de vidre</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Utilitza el miniplayer normal a les lletres i els comentaris</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Mostra el miniplayer estàndard en lloc de la targeta de vidre mentre les lletres, els comentaris o la llista de reproducció estan oberts</string>
   <string name="morphe_music_miniplayer_glass_style_title">Estil del minireproductor de vidre</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Ajusta el radi de la cantonada, el marge de la portada, la brillantor del ratge i l\'opacitat del minireproductor de vidre, amb una vista prèvia</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Marge de la portada</string>

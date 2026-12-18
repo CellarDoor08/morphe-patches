@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">کوالێتی ڤیدیۆ</string>
   <string name="morphe_cast_ad_free_quality_summary">بەرزترین کوالێتی دەنێردرێت بۆ ئامێری Cast. کاتێک تۆڕەکە خاوە، کوالێتی نزمتر لێدەدات</string>
   <string name="morphe_cast_ad_free_stop">ڕاگرتنی Cast</string>
+  <string name="morphe_disable_tv_autoconnect_title">بێکارکردنی پەیوەندی خودکار بە تەلەفزیۆن</string>
+  <string name="morphe_disable_tv_autoconnect_summary">ئەپەکە بە خۆی ناپەیوەستێت بە تەلەفزیۆنێک کە ڤیدیۆیەک بە هەمان ئەکاونت لێی دەڕوات، و کۆنترۆڵی تەلەفزیۆنەکەش ناکات</string>
   <string name="morphe_restore_old_cast_behavior_title">گەڕاندنەوەی ڕەفتاری کۆنی Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">دانیشتنی Cast بەستراوەتەوە دەمێنێت کاتێک ڤیدیۆیەکی تر هەڵدەبژێریت یان پلەیەرەکە دادەخیت، بۆ ئەوەی ڤیدیۆکان بەردەوام بن لە لێدان لەسەر تەلەفزیۆنەکە</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

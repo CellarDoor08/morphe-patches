@@ -474,6 +474,8 @@ Wenn du Crossfade pausierst, um ein Musikvideo anzusehen, kann das dazu führen,
   <string name="morphe_music_miniplayer_glass_summary">Zeigt den schwebenden Miniplayer als abgerundete, transluzente Glaskarte an</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Mit Navigationsleiste zusammenführen</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Zeigt den Glass-Miniplayer und die Glass-Navigationsleiste als eine einzige Glass-Karte an. Erfordert die Glass-Navigationsleiste</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Normalen Miniplayer in Songtexten und Kommentaren verwenden</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Zeigt den Standard-Miniplayer anstelle der Glass-Karte an, während der Songtext, die Kommentare oder die Warteschlange geöffnet sind</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stil des Glas-Miniplayers</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Passe den Eckenradius, den Artwork-Abstand, die Randhelligkeit und die Opazität des Glas-Miniplayers mithilfe einer Vorschau an</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Artwork-Abstand</string>

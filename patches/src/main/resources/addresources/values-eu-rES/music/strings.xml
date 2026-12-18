@@ -474,6 +474,8 @@ Crossfade pausatzeak musika bideo bat ikusteko zenbait bideo beltz utz ditzake. 
   <string name="morphe_music_miniplayer_glass_summary">Flotante miniplayer-a beiramen txerto birribil eta garduna gisa erakusten du</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Batu nabigazio barrarekin</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Miniplayer beirazkoa eta nabigazio barra beirazkoa txikitu beirazko txikitu batean erakutsi. Nabigazio barra beirazkoa behar du</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Erabili miniplayer normala letra eta komentarioetan</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Letrak, komentarioak edo herren txiketa zabalutakoan, txerto kristalaren ordez miniplayer estandarra erakutsiko du</string>
   <string name="morphe_music_miniplayer_glass_style_title">Beiramen miniplayer-aren estiloa</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Doitu beiramen miniplayer-aren gaineko ertzen raioa, artelanaren padding-a, ertzaren argitasuna eta opazitatea, aurbikusi batekin</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Artelanaren padding-a</string>

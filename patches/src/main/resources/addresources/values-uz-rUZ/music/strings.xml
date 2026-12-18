@@ -474,6 +474,8 @@ Musiqa videosini tomosha qilish uchun krossfeydni to'xtatish ba'zi videolarni qo
   <string name="morphe_music_miniplayer_glass_summary">Suzuvchi miniplayerni yumaloq, yarim shaffof shisha kartasiga o\'xshash holda ko\'rsatadi</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Navigatsiya paneli bilan birlashtirish</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Shisha mini-pleyer va shisha navigatsiya panelini bitta shisha karta ko\'rinishida ko\'rsatadi. Shisha navigatsiya paneli talab qilinadi</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Matnlar va izohlarda oddiy miniplayerdan foydalanish</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Matnlar, izohlar yoki navbat varag\'i ochiq bo\'lganda shaffof karta o\'rniga standart miniplayerni ko\'rsatadi</string>
   <string name="morphe_music_miniplayer_glass_style_title">Shishasimon miniplayer uslubi</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Shishasimon miniplayerning burchak radiusi, muqova chetlaridagi masofa, chegaralar yorqinligi va shaffofligini ko\'rinish bilan sozlang</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Muqova chetlari masofasi</string>

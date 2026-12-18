@@ -474,6 +474,8 @@ Ukumisa i-crossfade ukuze ubuke ividiyo yomculo kungashiye amanye amavidiyo emny
   <string name="morphe_music_miniplayer_glass_summary">Khombisa i-miniplayer ephuma phezulu njamekhadi yegilasi eyiziyingwana necacile</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Hlanganisa nebha yokuzulazula</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Ikhombisa iminiplayer yegilasi nebha yokuzulazula yegilasi njkekhikhadi eyodwa yegilasi. Idinga ibha yokuzulazula yegilasi</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Sebenzisa iminiplayer ejwayelekile emagameni namacomments</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Ikhombisa iminiplayer ejwayelekile esikhundleni se-glass card ngenkathi amagama, amacomments, noma uhlu lwezingoma livuliwe</string>
   <string name="morphe_music_miniplayer_glass_style_title">Isitayela se-miniplayer yegilasi</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Lungisa u-corner radius, i-artwork padding, ukhanya kwemicimbi nokucaca kwe-miniplayer yegilasi, ngokubona isibonelo</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Isixwayo somdwebo</string>

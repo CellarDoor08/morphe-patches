@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Calitate video</string>
   <string name="morphe_cast_ad_free_quality_summary">Cea mai înaltă calitate este trimisă către dispozitivul Cast. Se redau calități mai scăzute atunci când rețeaua este lentă</string>
   <string name="morphe_cast_ad_free_stop">Oprire transmitere</string>
+  <string name="morphe_disable_tv_autoconnect_title">Dezactivați conectarea automată la TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Aplicația nu se conectează singură la un televizor care redă un videoclip cu același cont și nu deschide telecomanda televizorului</string>
   <string name="morphe_restore_old_cast_behavior_title">Restaurare comportament Cast vechi</string>
   <string name="morphe_restore_old_cast_behavior_summary">Sesiunea Cast rămâne conectată atunci când selectezi un alt videoclip sau închizi playerul, astfel încât videoclipurile continuă să ruleze pe TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

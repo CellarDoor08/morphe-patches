@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">מציג את המיני-פלייר הצף ככרטיס זכוכית מעוגל ושקוף.</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">מיזוג עם סרגל הניווט</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">מציג את נגן המינימם מזכוכית ואת סרגל הניווט מזכוכית ככרטיס זכוכית אחד. דורש את סרגל הניווט מזכוכית</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">השתמש בנגן מינימלי רגיל במילים ובשמות</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">מציג את הנגן המינימלי הסטנדרטי במקום את כרטיס הזכוכית כאשר המילים, התגובות או רשימת התור פתוחים</string>
   <string name="morphe_music_miniplayer_glass_style_title">סגנון מיני-פלייר זכוכית</string>
   <string name="morphe_music_miniplayer_glass_style_summary">התאם את רדיוס הפינות, את המרווח של העטיפה, את בהירות השוליים ואת השקיפות של מיני-פלייר הזכוכית, כולל תצוגה מקדימה.</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">מרווח עטיפה</string>

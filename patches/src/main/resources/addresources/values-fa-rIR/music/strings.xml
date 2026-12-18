@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">مینی‌پخش‌کننده شناور را به صورت یک کارت شیشه‌ای گرد و نیمه‌شفاف نمایش می‌دهد</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">ادغام با نوار پیمایش</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">مینی‌پلیر شیشه‌ای و نوار پیمایش شیشه‌ای را به صورت یک کارت شیشه‌ای واحد نمایش می‌دهد. نیازمند نوار پیمایش شیشه‌ای است</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">استفاده از مینی‌پلیر معمولی در متن ترانه‌ها و نظرات</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">در هنگام باز بودن متن ترانه‌ها، نظرات یا لیست انتظار، مینی‌پلیر استاندارد را به جای کارت شیشه‌ای نمایش می‌دهد</string>
   <string name="morphe_music_miniplayer_glass_style_title">استایل مینی‌پخش‌کننده شیشه‌ای</string>
   <string name="morphe_music_miniplayer_glass_style_summary">تنظیم شعاع گوشه‌ها، فاصله کاور، روشنایی لبه و شفافیت مینی‌پخش‌کننده شیشه‌ای به‌همراه پیش‌نمایش</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">فاصله کاور</string>

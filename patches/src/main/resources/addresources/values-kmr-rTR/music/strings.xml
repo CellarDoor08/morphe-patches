@@ -474,6 +474,8 @@ Rawestandina crossfade ji bo temaşekirina vîdyoyeke muzîkê dikare hin vîdyo
   <string name="morphe_music_miniplayer_glass_summary">Miniplayerê şevok wekî kartekî şûşeyî yêle dora xweyale û şefaf nîşan dide</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Bi barê navîgasyonê re yek bibe</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Miniplayerê şûşeyî û barê navîgasyonê yê şûşeyî wekî kartekê şûşeyî nîşan dide. Barê navîgasyonê yê şûşeyî têwgera pêwîst e</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Miniplayerê asayî di gotin û şiroveyan de bikar bîne</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Dema ku gotin, şirove an jî navnîzî vekirî be, li şûna karta şişeyî miniplayerê standard nîşan dide</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stîla miniplayerê şûşeyî</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Radyusa kune-yên, paddinga wêne, ronahiya çarmandanê û opacityya miniplayerê şûşeyî bi pêşkeftneyekê régler bike</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Paddinga wêne</string>

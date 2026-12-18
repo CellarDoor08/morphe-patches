@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">איכות וידאו</string>
   <string name="morphe_cast_ad_free_quality_summary">האיכות הגבוהה ביותר נשלחת למכשיר ה-Cast. במקרים של רשת איטית, יופעלו איכויות נמוכות יותר</string>
   <string name="morphe_cast_ad_free_stop">הפסק שידור</string>
+  <string name="morphe_disable_tv_autoconnect_title">ביטול חיבור אוטומטי לטלוויזיה</string>
+  <string name="morphe_disable_tv_autoconnect_summary">האפליקציה לא תתחבר באופן עצמאי לטלוויזיה המריצהH וידאו עם אותו חשבון, ולא תפתח את השלט של הטלוויזיה</string>
   <string name="morphe_restore_old_cast_behavior_title">שחזור התנהגות Cast ישנה</string>
   <string name="morphe_restore_old_cast_behavior_summary">סשן ה-Cast נשאר מחובר בעת בחירת סרטון אחר או סגירת הנגן, כך שסרטונים ממשיכים להתנגן בטלוויזיה</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

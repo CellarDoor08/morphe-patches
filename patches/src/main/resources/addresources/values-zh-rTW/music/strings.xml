@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">將浮動迷你播放器顯示為圓角、半透明的玻璃卡片</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">與導覽列合併</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">將玻璃效果的迷你播放器與玻璃效果的導覽列顯示為單一玻璃卡片。需要啟用玻璃效果導覽列</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">在歌詞和評論中使用一般迷你播放器</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">當開啟歌詞、評論或播放隊列時，顯示標準迷你播放器而非玻璃卡片</string>
   <string name="morphe_music_miniplayer_glass_style_title">玻璃迷你播放器樣式</string>
   <string name="morphe_music_miniplayer_glass_style_summary">調整玻璃迷你播放器的圓角半徑、封面內邊距、邊框亮度和不透明度，並提供預覽</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">封面內邊距</string>

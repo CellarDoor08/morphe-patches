@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Videokvalitet</string>
   <string name="morphe_cast_ad_free_quality_summary">Högsta kvalitet skickas till Cast-enheten. Lägre kvaliteter spelas upp när nätverket är långsamt</string>
   <string name="morphe_cast_ad_free_stop">Sluta casta</string>
+  <string name="morphe_disable_tv_autoconnect_title">Inaktivera automatisk TV-anslutning</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Appen ansluter inte automatiskt till en TV som spelar en video med samma konto, och öppnar inte TV:ns fjärrkontroll</string>
   <string name="morphe_restore_old_cast_behavior_title">Återställ gammalt Cast-beteende</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast-sessionen förblir ansluten när du väljer en annan video eller stänger spelaren, så att videor fortsätter att spelas upp på TV:n</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

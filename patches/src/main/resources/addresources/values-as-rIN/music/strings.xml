@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">ফ্লোটিং মিনিপ্লেয়াৰটোক এটা গোলাকাৰ, অৰ্ধ-স্বচ্ছ গ্লাছ কাৰ্ড হিচাপে দেখুৱায়</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">নেভিগেচন বাৰৰ সৈতে মিলাওক</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">গ্লাছ মিনিপ্লেয়াৰ আৰু গ্লাছ নেভিগেচন বাৰক এটা গ্লাছ কাৰ্ড হিচাপে দেখুৱায়। ইয়াৰ বাবে গ্লাছ নেভিগেচন বাৰৰ প্ৰয়োজন</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">গীত আৰু মন্তব্যত সাধাৰণ মিনিপ্লেয়াৰ ব্যৱহাৰ কৰক</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">গীত, মন্তব্য, বা কিউ শ্বীট খোলা থাকোঁতে গ্লাছ কাৰ্ডৰ পৰিৱৰ্তে মানক মিনিপ্লেয়াৰ দেখুৱায়</string>
   <string name="morphe_music_miniplayer_glass_style_title">গ্লাছ মিনিপ্লেয়াৰ শৈলী</string>
   <string name="morphe_music_miniplayer_glass_style_summary">প্ৰিভিউৰ সৈতে গ্লাছ মিনিপ্লেয়াৰৰ কৰ্ণাৰ ৰেডিয়াছ, আৰ্টৱৰ্ক পেডিং, ৰিম ব্ৰাইটনেছ আৰু অপাসিটি সামঞ্জস্য কৰক</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">আৰ্টৱৰ্ক পেডিং</string>

@@ -474,6 +474,8 @@ As jy oorgangsvervaging onderbreek om 'n musiekvideo te kyk, kan sommige video's
   <string name="morphe_music_miniplayer_glass_summary">Wys die drywende mini-speler as \'n afgeronde, deursigtige glaskaart</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Voeg saam met navigasiebalk</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Wys die glas-minispeler en die glas-navigasiebalk as een glaskaart. Vereis die glas-navigasiebalk</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Gebruik normale miniplayer in lirieke en kommentare</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Wys die standaard miniplayer in plaas van die glaskaart terwyl die lirieke, kommentare of tou-blad oop is</string>
   <string name="morphe_music_miniplayer_glass_style_title">Glas mini-speler styl</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Pas die hoekradius, die kunswerk-padding, die randhelderheid en die opasiteit van die glas mini-speler aan, met \'n voorbehoud</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Kunswerk-padding</string>

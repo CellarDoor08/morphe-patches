@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">ვიდეოს ხარისხი</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast მოწყობილობაზე იგზავნება უმაღლესი ხარისხის ვიდეო. ქსელის დაბალი სიჩქარის შემთხვევაში, ის უფრო დაბალი ხარისხითაა გამართული</string>
   <string name="morphe_cast_ad_free_stop">ტრანსლაციის შეწყვეტა</string>
+  <string name="morphe_disable_tv_autoconnect_title">გათიშეთ ტელევიზორთან ავტომატური კავშირი</string>
+  <string name="morphe_disable_tv_autoconnect_summary">აპლიკაცია თავისით არ დაუკავშირდება ტელევიზორს, რომელიც იმავე ანგარიშით გამართავს ვიდეოს და არ გახსნის ტელევიზორის დისტანციურ მართვას</string>
   <string name="morphe_restore_old_cast_behavior_title">Cast-ის ძველი ქცევის აღდგენა</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast სესია რჩება დაკავშირებული სხვა ვიდეოს არჩევისას ან პლეიერის დახურვისას, ამრიგად ვიდეოები განაგრძობენ დაკვრას ტელევიზორზე</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

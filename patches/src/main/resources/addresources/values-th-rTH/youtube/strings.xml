@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">คุณภาพวิดีโอ</string>
   <string name="morphe_cast_ad_free_quality_summary">ส่งคุณภาพสูงสุดไปยังอุปกรณ์แคสต์โดยจะเล่นคุณภาพที่ต่ำลงเมื่อเครือข่ายช้า</string>
   <string name="morphe_cast_ad_free_stop">หยุดการแคสต์</string>
+  <string name="morphe_disable_tv_autoconnect_title">ปิดการเชื่อมต่อทีวีอัตโนมัติ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">แอปจะไม่เชื่อมต่อกับทีวีที่เล่นวิดีโอด้วยบัญชีเดียวกันโดยอัตโนมัติ และจะไม่เปิดรีโมทของทีวี</string>
   <string name="morphe_restore_old_cast_behavior_title">คืนค่าพฤติกรรมการแคสต์แบบเดิม</string>
   <string name="morphe_restore_old_cast_behavior_summary">เซสชันการแคสต์จะยังคงเชื่อมต่ออยู่เมื่อเลือกวิดีโออื่นหรือปิดเครื่องเล่น ทำให้วิดีโอเล่นต่อไปบนทีวีได้</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

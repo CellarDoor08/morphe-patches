@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">ສະແດງມິນິເພລເຍີແບບລອຍເປັນບັດແກ້ວໂປ່ງໃສຮູບຊົງມົນ</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">ລວມກັບແຖບນຳທາງ</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">ສະແດງເຄື່ອງຫຼິ້ນຂະໜາດນ້ອຍແບບແກ້ວ ແລະ ແຖບນຳທາງແບບແກ້ວເປັນບັດແກ້ວອັນດຽວ. ຕ້ອງໃຊ້ແຖບນຳທາງແບບແກ້ວ</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">ໃຊ້ເຄື່ອງຫຼິ້ນຂະໜາດນ້ອຍແບບປົກກະຕິໃນເນື້ອເພງ ແລະ ຄຳຄິດເຫັນ</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">ສະແດງເຄື່ອງຫຼິ້ນຂະໜາດນ້ອຍແບບມາດຕະຖານ ແທນທີ່ບັດແບບໂປ່ງໃສ ໃນຂະນະທີ່ເປີດເນື້ອເພງ, ຄຳຄິດເຫັນ ຫຼື ລາຍການຄິວ</string>
   <string name="morphe_music_miniplayer_glass_style_title">ຮູບແບບມິນິເພລເຍີແບບແກ້ວ</string>
   <string name="morphe_music_miniplayer_glass_style_summary">ປັບຄວາມມົນຂອງມຸມ, ໄລຍະຫ່າງຂອງຮູບປົກ, ຄວາມສະຫວ່າງຂອງຂອບ ແລະ ຄວາມໂປ່ງໃສຂອງມິນິເພລເຍີແບບແກ້ວ, ພ້ອມດ້ວຍການເບິ່ງຕົວຢ່າງ</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">ໄລຍະຫ່າງຂອງຮູບປົກ</string>

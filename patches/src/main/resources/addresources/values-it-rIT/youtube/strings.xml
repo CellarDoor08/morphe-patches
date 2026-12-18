@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Qualità video</string>
   <string name="morphe_cast_ad_free_quality_summary">Qualità massima inviata al dispositivo Cast. Vengono riprodotte qualità inferiori quando la rete è lenta</string>
   <string name="morphe_cast_ad_free_stop">Interrompi trasmissione</string>
+  <string name="morphe_disable_tv_autoconnect_title">Disabilita connessione automatica alla TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">L\'app non si connette automaticamente a una TV che riproduce un video con lo stesso account e non apre il telecomando della TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Ripristina il vecchio comportamento di Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">La sessione di Cast rimane connessa quando si seleziona un video diverso o si chiude il player, quindi i video continuano a essere riprodotti sulla TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

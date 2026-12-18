@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">مینیپڵەیەری گواستراو وەک کارتێکی شیشی بازنەیی و لادەستن نیشان دەدات</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">تێکەڵکردن لەگەڵ شریتی گەشتکردن</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">مینیپڵەیەری شیش و شریتی گەشتی شیش وەک کارتێکی شیشی یەکەوە پیشان دەدات. پێویستی بە شریتی گەشتی شیشە</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">بەکارهێنانی مینیپڵەیەری ئاسایی لە تێکست و کۆمێنتەکاندا</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">مینیپڵەیەری ستاندارد پیشان دەدات لە جیاتی کارتی شیشینە کاتێک تێکست، کۆمێنت، یان لیستی ڕیزبەند کراوە</string>
   <string name="morphe_music_miniplayer_glass_style_title">شێوازی مینیپڵەیەری شیشی</string>
   <string name="morphe_music_miniplayer_glass_style_summary">ڕێکخستنی تیشکبەندی گۆشەکان، بۆشایی وێنەی بەرگ، گەشانەی لێوار و لادەستنی مینیپڵەیەری شیشی، لەگەڵ پێشنامەیەک</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">بۆشایی وێنەی بەرگ</string>

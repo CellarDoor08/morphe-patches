@@ -474,6 +474,8 @@ Crossfade-ի դադարեցումը տեսահոլովակը դիտելու հա
   <string name="morphe_music_miniplayer_glass_summary">Ցուցադրում է լողացող մինի-նվագարկիչը որպես կլորացված, կիսաթափանցիկ ապակե քարտ</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Միացնել նավիգացիայի շերտի հետ</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Ցուցադրում է ապակե մինիպլեյերը և ապակե նավիգացիայի շերտը որպես մեկ ապակե քարտ: Պահանջվում է ապակե նավիգացիայի շերտ</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Օգտագործել սովորական մինիպլեյերը տեքստերի և մեկնաբանությունների բաժիններում</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Ցուցադրում է ստանդարտ մինիպլեյերը ապակյա քարտի փոխարեն, երբ բաց են տեքստերը, մեկնաբանությունները կամ հերթի թերթիկը</string>
   <string name="morphe_music_miniplayer_glass_style_title">Ապակե մինի-նվագարկիչի ոճը</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Կարգավորեք ապակե մինի-նվագարկիչի անկյունների շառកությունը, շապիկի ներդիրը, եզրերի պայծառությունը և թափանցիկությունը՝ նախնական դիտման հնարավորությամբ</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Շապիկի ներդիր</string>

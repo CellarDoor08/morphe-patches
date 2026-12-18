@@ -474,6 +474,8 @@ Fade-ийн хугацаанаас богино дуунууд crossfade хий�
   <string name="morphe_music_miniplayer_glass_summary">Хуягт мини-плеерийг бөөрөнхий, хагас тунгалаг шилэн карт хэлбэрээр харуулна</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Навигацийн түүгнүүртэй нэгтгэх</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Шилэн мини тоглуулагч болон шилэн навигацийн түүгнүүрийг нэг шилэн карт болгож харуулна. Шилэн навигацийн түүгнүүр шаардлагатай</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Дууны үг болон сэтгэгдэл дээр жирийн мини тоглуулагчийг ашиглах</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Дууны үг, сэтгэгдэл эсвэл дарааллын жагсаалт нээлттэй байх үед шилэн картын оронд стандарт мини тоглуулагчийг харуулна</string>
   <string name="morphe_music_miniplayer_glass_style_title">Шилэн мини-плеерийн загвар</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Шилэн мини-плеерийн булангийн радиус, зургийн зай, ирмэгийн гэрэлтүүлэлт болон тунгалаг байдлыг урьдчилан харах хэсэгтэйгээр тохируулна</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Зургийн зай</string>

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Якість відео</string>
   <string name="morphe_cast_ad_free_quality_summary">Найвища якість надсилається на пристрій Cast. За повільної мережі відтворюються нижчі якості</string>
   <string name="morphe_cast_ad_free_stop">Зупинити трансляцію</string>
+  <string name="morphe_disable_tv_autoconnect_title">Вимкнути автоматичне підключення до ТВ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Застосунок не підключатиметься автоматично до ТВ, на якому відтворюється відео з того самого облікового запису, і не відкриватиме пульт керування ТВ</string>
   <string name="morphe_restore_old_cast_behavior_title">Відновити стару поведінку Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Сеанс Cast залишається підключеним під час вибору іншого відео або закриття плеєра, тому відео продовжують відтворюватися на телевізорі</string>
   <!-- interaction.channelsearch.channelSearchPatch -->
@@ -250,8 +252,8 @@ Second \"item\" text"</string>
   <string name="morphe_keyboard_shortcut_play_pause_title">K відтворює та призупиняє</string>
   <string name="morphe_keyboard_shortcut_hold_speed_title">Утримуйте пробіл для прискорення</string>
   <string name="morphe_keyboard_shortcut_hold_speed_summary">Утримування пробілу відтворює відео з подвійною швидкістю, поки ви не відпустите клавішу, замість того щоб постійно запускати та призупиняти відтворення. Натискання пробілу все ще запускає та призупиняє відтворення</string>
-  <string name="morphe_keyboard_shortcut_seek_title">J та L — перемотка назад і вперед</string>
-  <string name="morphe_keyboard_shortcut_seek_length_title">Тривалість перемотки назад &amp; вперед</string>
+  <string name="morphe_keyboard_shortcut_seek_title">J та L: перемотка назад і вперед</string>
+  <string name="morphe_keyboard_shortcut_seek_length_title">Тривалість перемотки назад і вперед</string>
   <string name="morphe_keyboard_shortcut_seek_length_entry_5s">5 секунд</string>
   <string name="morphe_keyboard_shortcut_seek_length_entry_10s">10 секунд</string>
   <string name="morphe_keyboard_shortcut_seek_length_entry_15s">15 секунд</string>
@@ -259,26 +261,26 @@ Second \"item\" text"</string>
   <string name="morphe_keyboard_shortcut_seek_length_entry_60s">60 секунд</string>
   <string name="morphe_keyboard_shortcut_speed_title">Shift разом із , та . змінюють швидкість</string>
   <string name="morphe_keyboard_shortcut_speed_summary">Кожне натискання змінює швидкість відтворення на чверть</string>
-  <string name="morphe_keyboard_shortcut_step_title">, та . — покроковий перегляд відео</string>
-  <string name="morphe_keyboard_shortcut_step_summary">Призупиняє відтворення та переміщує приблизно на один кадр. Переміщення здійснюється за часом, а не за кадрами, тому крок приземляється на найближчий кадр, а не точно на наступний</string>
-  <string name="morphe_keyboard_shortcut_start_end_title">Home та End — стрибок у початок або кінець</string>
-  <string name="morphe_keyboard_shortcut_percentage_title">0–9: стрибки по відео</string>
-  <string name="morphe_keyboard_shortcut_percentage_summary">Стрибає на відповідну десяту частину відео, отже 5 — це середина</string>
+  <string name="morphe_keyboard_shortcut_step_title">, та . - покроковий перегляд відео</string>
+  <string name="morphe_keyboard_shortcut_step_summary">Призупиняє відтворення та переміщує приблизно на один кадр. Перемотування відбувається за часом, а не за кадрами, тому крок потрапляє на найближчий кадр, а не точно на наступний</string>
+  <string name="morphe_keyboard_shortcut_start_end_title">Home та End - стрибок у початок або кінець</string>
+  <string name="morphe_keyboard_shortcut_percentage_title">Клавіші від 0 до 9 переходять по відео</string>
+  <string name="morphe_keyboard_shortcut_percentage_summary">Стрибає на відповідну десяту частину відео, тож 5 - це середина</string>
   <string name="morphe_keyboard_shortcut_volume_title">Стрілки вгору та вниз змінюють гучність</string>
-  <string name="morphe_keyboard_shortcut_volume_summary">Тільки коли відкрите відео. В усіх інших випадках стрілки переміщують фокус між елементами на екрані, і ця функція відключає таку поведінку</string>
+  <string name="morphe_keyboard_shortcut_volume_summary">Тільки коли відкрите відео. В усіх інших випадках стрілки переміщують фокус між елементами на екрані, і ця функція вимикає таку поведінку</string>
   <string name="morphe_keyboard_shortcut_mute_title">M вимикає звук</string>
-  <string name="morphe_keyboard_shortcut_mute_summary">Приглушує гучність медіа, оскільки застосунок не має власного способу вимкнути звук у плеєрі</string>
+  <string name="morphe_keyboard_shortcut_mute_summary">Вимикає звук медіа, оскільки застосунок не має власного способу вимкнути звук у плеєрі</string>
   <string name="morphe_keyboard_shortcut_fullscreen_title">F перемикає повноекранний режим</string>
   <string name="morphe_keyboard_shortcut_miniplayer_title">I згортає плеєр</string>
-  <string name="morphe_keyboard_shortcut_miniplayer_summary">Переміщує плеєр у кут і повертає його назад. Не працює в повноекранному режимі, де повернення замість цього виводить із повного екрана</string>
-  <string name="morphe_keyboard_shortcut_next_previous_title">Shift разом із N та P змінює відео</string>
+  <string name="morphe_keyboard_shortcut_miniplayer_summary">Переміщує плеєр у кут і повертає його назад. Не працює в повноекранному режимі, де повернення замість цього виходить із повноекранного режиму</string>
+  <string name="morphe_keyboard_shortcut_next_previous_title">Shift разом із N та P змінюють відео</string>
   <string name="morphe_keyboard_shortcut_next_previous_summary">Натискає кнопки наступного та попереднього відео у плеєрі; нічого не відбувається, якщо плеєр їх не підтримує</string>
   <string name="morphe_keyboard_shortcut_search_title">Control і F відкривають пошук</string>
   <string name="morphe_keyboard_shortcut_refresh_title">Control і R оновлюють стрічку</string>
   <string name="morphe_keyboard_shortcut_refresh_summary">Оновлює стрічку так само, як при потягуванні вниз. Працює лише там, де є стрічка, яку можна потягнути</string>
   <string name="morphe_keyboard_shortcuts_show_list_title">Control відкриває список гарячих клавіш</string>
-  <string name="morphe_keyboard_shortcuts_show_list_summary">Додаток відкриває власний список гарячих клавіш, коли Control натиснуто окремо. Вимкніть це, щоб припинити таку поведінку. Control все ще працює як частина комбінації клавіш</string>
-  <string name="morphe_keyboard_shortcuts_hide_controls_title">Приховати елементи керування плеєром</string>
+  <string name="morphe_keyboard_shortcuts_show_list_summary">Застосунок відкриває власний список гарячих клавіш, коли Control натиснуто окремо. Вимкніть це, щоб припинити таку поведінку. Control все ще працює як частина комбінації клавіш</string>
+  <string name="morphe_keyboard_shortcuts_hide_controls_title">Тримати елементи керування плеєром прихованими</string>
   <string name="morphe_keyboard_shortcuts_hide_controls_summary">Запобігає появі елементів керування плеєром, коли гаряча клавіша ставить на паузу або здійснює перемотку, оскільки ви скористалися клавіатурою, а не кнопками</string>
   <!-- interaction.loop.loopCountPatch -->
   <string name="morphe_loop_count_screen_title">Кількість повторів</string>
@@ -1014,7 +1016,7 @@ Second \"item\" text"</string>
   <string name="morphe_transcript_search_category_title">Пошук у транскрипті</string>
   <string name="morphe_transcript_search_title">Увімкнути пошук у транскрипті</string>
   <string name="morphe_transcript_search_ai_hint">Шукайте вимовлені слова або фрази в транскрипті відео та переходьте до відповідних часових міток</string>
-  <string name="morphe_transcript_search_summary">Додає кнопку пошуку на панель транскрипту, щоб знаходити вимовлені слова, виділяти збіги на смузі прокручування та переходити між ними</string>
+  <string name="morphe_transcript_search_summary">Додає кнопку пошуку на панель транскрипту, щоб знаходити вимовлені слова, виділяти збіги на смузі перемотування та переходити між ними</string>
   <string name="morphe_transcript_search_flyout_title">Показувати в меню плеєра</string>
   <string name="morphe_transcript_search_flyout_summary">Додає пункт \"Пошук у транскрипті\" до меню відеоплеєра</string>
   <string name="morphe_transcript_search_menu_title">Пошук у транскрипті</string>
@@ -1030,7 +1032,7 @@ Second \"item\" text"</string>
   <string name="morphe_transcript_search_open_list">Показати список збігів</string>
   <string name="morphe_transcript_search_previous">Попередній збіг</string>
   <string name="morphe_transcript_search_next">Наступний збіг</string>
-  <string name="morphe_transcript_search_close">Закрити пошук по транскрипту</string>
+  <string name="morphe_transcript_search_close">Закрити пошук у транскрипті</string>
   <string name="morphe_transcript_search_precision_word">Час слова</string>
   <string name="morphe_transcript_search_precision_line">Початок рядка</string>
   <string name="morphe_transcript_search_truncated">Показано збіги з перших %s хв (досягнуто ліміту розміру транскрипту)</string>

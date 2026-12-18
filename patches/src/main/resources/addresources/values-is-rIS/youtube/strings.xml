@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Gæði myndbands</string>
   <string name="morphe_cast_ad_free_quality_summary">Hæsta gæðin eru send á Cast-tækið. Lágt gæði eru spiluð þegar netið er hægt</string>
   <string name="morphe_cast_ad_free_stop">Stöðva sendingu</string>
+  <string name="morphe_disable_tv_autoconnect_title">Slökkva á sjálfvirkri tengingu við sjónvarp</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Forritið tengist ekki sjálfkrafa við sjónvarp sem spilar myndband með sama reikningnum og opnar ekki stýringar sjónvarpsins</string>
   <string name="morphe_restore_old_cast_behavior_title">Endurheimta gamla Cast-hegðun</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast-lóðin heldur tengingunni þegar valið er annað myndband eða spilari lokað, svo halda myndböndum áfram að spila á sjónvarpinu</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

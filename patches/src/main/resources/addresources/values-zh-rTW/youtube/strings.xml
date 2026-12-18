@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">影片品質</string>
   <string name="morphe_cast_ad_free_quality_summary">將最高品質發送到投放裝置。當網路速度較慢時，將播放較低品質的影片</string>
   <string name="morphe_cast_ad_free_stop">停止投放</string>
+  <string name="morphe_disable_tv_autoconnect_title">停用自動連線至電視</string>
+  <string name="morphe_disable_tv_autoconnect_summary">應用程式不會自動連線至使用相同帳戶播放影片的電視，也不會開啟電視遙控器</string>
   <string name="morphe_restore_old_cast_behavior_title">還原舊版 Cast 行為</string>
   <string name="morphe_restore_old_cast_behavior_summary">在選擇不同影片或關閉播放器時，Cast 工作階段仍保持連線，因此影片會在電視上繼續播放</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -467,13 +467,15 @@ Má chuirtear croschéimniú ar sos chun féachaint ar fhíseán ceoil, d'fhéad
   <string name="morphe_music_miniplayer_screen_summary">Athraigh stíl, cnaipí agus gothaí an mhini-imreora</string>
   <string name="morphe_music_animated_artwork_sources_category_title">Foinsí</string>
   <string name="morphe_music_animated_artwork_fullscreen_category_title">Lánscáileán</string>
-  <string name="morphe_music_smart_downloads_storage_category_title">Stóras</string>
-  <string name="morphe_music_hide_flyout_menu_library_category_title">Leabharlann agus liostaí seinnithe</string>
-  <string name="morphe_music_hide_flyout_menu_go_to_category_title">Téigh go</string>
+  <string name="morphe_music_smart_downloads_storage_category_title">Stóráil</string>
+  <string name="morphe_music_hide_flyout_menu_library_category_title">Leabharlann agus seinmliostaí</string>
+  <string name="morphe_music_hide_flyout_menu_go_to_category_title">Téigh go dtí</string>
   <string name="morphe_music_miniplayer_glass_title">Cumasaigh éifeacht ghloine</string>
   <string name="morphe_music_miniplayer_glass_summary">Taispeánann sé an mionimreoir ar snámh mar chárta gloine tréshoilseach le coirnéil chothromaithe</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Cumaisc leis an mbarra nascleanúna</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Taispeánann sé an mion-imreoir gloine agus an barra nascleanúna gloine mar chárta gloine amháin. Teastaíonn an barra nascleanúna gloine.</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Úsáid an mheiniplayer gnáthsa i liricí agus tráchtanna</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Taispeánann sé an mheiniplayer caighdeánach in ionad an charda gloine agus an liric, na tráchtanna, nó an sheata queue oscailte</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stíl mhini-imreora ghloine</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Coigeartaigh ga na gcúinne, an spásáil timpeall an tsaothair ealaíne, gile an imill agus teimhneacht an mhini-imreora ghloine, agus féach ar réamhamharc</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Stuáil saothair ealaíne</string>
@@ -549,7 +551,7 @@ Má chuirtear croschéimniú ar sos chun féachaint ar fhíseán ceoil, d'fhéad
   <string name="morphe_music_lastfm_token_status_failed">Theip ar logáil isteach: %s</string>
   <string name="morphe_music_lastfm_token_toast_saved">Dintiúir Last.fm sábháilte!</string>
   <!-- 'scrobble' must be kept untranslated -->
-  <string name="morphe_music_scrobbling_timing_title">Nuair le scrobble</string>
+  <string name="morphe_music_scrobbling_timing_title">Cathain is ceart scrobáil</string>
   <string name="morphe_settings_music_scrobbling_metadata_title">Glanadh meiteashonraí</string>
   <string name="morphe_music_scrobbling_metadata_cleanup_title">Glan suas meiteashonraí</string>
   <string name="morphe_music_scrobbling_metadata_cleanup_summary">Glan praiseach coitianta (cosúil le \"Físeán Oifigiúil\", \"Athmháistreacht\", \"Beo\") go huathoibríoch ó theidil, ealaíontóirí agus albaim sula ndéantar scrobáil air.</string>

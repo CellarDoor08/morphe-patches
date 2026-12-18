@@ -474,6 +474,8 @@ Kusitisha crossfade ili kutazama video ya muziki kunaweza kuacha baadhi ya video
   <string name="morphe_music_miniplayer_glass_summary">Huonyesha kicheza-mini kinachoelea kama kadi ya kioo ya duara na inayopitisha mwanga</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Unganisha na baa ya usafiri</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Inaonyesha miniplayer ya kioo na baa ya usafiri ya kioo kama kadi moja ya kioo. Inahitaji baa ya usafiri ya kioo</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Tumia miniplayer ya kawaida kwenye mashairi na maoni</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Inaonyesha miniplayer ya kawaida badala ya kadi ya kioo wakati mashairi, maoni, au orodha ya foleni ikiwa wazi</string>
   <string name="morphe_music_miniplayer_glass_style_title">Mtindo wa kicheza-mini cha kioo</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Rekebisha radius ya kona, nafasi ya picha, mng\'ao wa ukingo na wezeshi wa kicheza-mini cha kioo, pamoja na onyesho la kukagua</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Nafasi ya picha</string>

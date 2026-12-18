@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Bideoaren kalitatea</string>
   <string name="morphe_cast_ad_free_quality_summary">Kalitatezuneren bideoa bidali da Cast gailugetxera. Sareak motela dagoenean, kalitate baxuagoak erreproduzitzen ditu</string>
   <string name="morphe_cast_ad_free_stop">Gelditu transmisioa</string>
+  <string name="morphe_disable_tv_autoconnect_title">Desaktibu TV konexio automatikoa</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Aplikazioak ez da kontu berearekin bideo bat jantzen duen TV batean automatikoki konektatzen, eta ez du TVren urrutagailuaIrekitzen</string>
   <string name="morphe_restore_old_cast_behavior_title">Lehengo Cast jokabidea berrezarri</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast saioa konektatuta geratzen da bideo beste bat hautatzean edo playera itxitean, beraz, bideoak telebisioan erreprodukitzen jarraitzen dira</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

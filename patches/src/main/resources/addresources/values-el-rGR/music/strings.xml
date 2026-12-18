@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">Εμφανίζει το πλωτό miniplayer ως μια στρογγυλεμένη, ημιδιαφανής γυάλινη κάρτα</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Συγχώνευση με τη γραμμή πλοήγησης</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Εμφανίζει τον γυάλινο miniplayer και τη γυάλινη γραμμή πλοήγησης ως μία γυάλινη κάρτα. Απαιτείται η γυάλινη γραμμή πλοήγησης</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Χρήση κανονικού miniplayer στους στίχους και τα σχόλια</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Εμφανίζει το τυπικό miniplayer αντί για την γυάλινη κάρτα ενώ είναι ανοιχτοί οι στίχοι, τα σχόλια ή η λίστα αναμονής</string>
   <string name="morphe_music_miniplayer_glass_style_title">Στυλ γυάλινου miniplayer</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Προσαρμόστε την ακτίνα γωνίας, την απόσταση του εξώφυλλου, τη φωτεινότητα του περιγράμματος και τη διαφάνεια του γυάλινου miniplayer, με προεπισκόπηση</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Απόσταση εξώφυλλου</string>

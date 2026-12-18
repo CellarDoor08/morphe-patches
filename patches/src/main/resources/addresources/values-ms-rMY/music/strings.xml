@@ -474,6 +474,8 @@ Menjeda crossfade untuk menonton video muzik boleh menyebabkan beberapa video me
   <string name="morphe_music_miniplayer_glass_summary">Menunjukkan pemain mini terapung sebagai kad kaca lutsinar yang bulat</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Gabung dengan bar pandu arah</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Paparkan miniplayer kaca dan bar pandu arah kaca sebagai satu kad kaca. Memerlukan bar pandu arah kaca</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Gunakan pemain mini normal dalam lirik dan komen</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Menunjukkan pemain mini standard berbanding kad kaca semasa lirik, komen, atau helaian giliran dibuka</string>
   <string name="morphe_music_miniplayer_glass_style_title">Gaya pemain mini kaca</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Laraskan radius bucu, padding karya seni, kecerahan rim dan kelegapan pemain mini kaca, dengan pratonton</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding karya seni</string>

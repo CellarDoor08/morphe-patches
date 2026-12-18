@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Video kalitesi</string>
   <string name="morphe_cast_ad_free_quality_summary">Yansıtılan cihaza gönderilen en yüksek kalite. Bağlantı yavaş olduğunda düşük kaliteler oynatılır</string>
   <string name="morphe_cast_ad_free_stop">Yansıtmayı durdur</string>
+  <string name="morphe_disable_tv_autoconnect_title">Otomatik TV bağlantısını devre dışı bırak</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Uygulama, aynı hesapla video oynatan bir TV\'ye kendiliğinden bağlanmaz ve TV\'nin uzaktan kumandasını açmaz</string>
   <string name="morphe_restore_old_cast_behavior_title">Eski Yansıtma davranışını geri yükle</string>
   <string name="morphe_restore_old_cast_behavior_summary">Farklı bir video seçildiğinde veya oynatıcı kapatıldığında Yansıtma oturumu bağlı kalır, böylece videolar TV\'de oynatılmaya devam eder</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

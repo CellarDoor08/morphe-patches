@@ -474,6 +474,8 @@ Att pausa crossfade för att titta på en musikvideo kan lämna vissa videor sva
   <string name="morphe_music_miniplayer_glass_summary">Visar den flytande minispelaren som ett rundat, genomskinligt glaskort</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Slå ihop med navigeringsfältet</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Visar glassminiplayern och glasnavigeringsfältet som ett enda glaskort. Kräver glasnavigeringsfältet</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Använd vanlig miniplayer i texter och kommentarer</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Visar den standardiserade miniplayern istället för glaskortet när texter, kommentarer eller kön är öppen</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stil för glasminispelare</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Justera hörnradien, utfyllnaden för albumomslaget, kantens ljusstyrka och opaciteten för glasminispelaren, med en förhandsvisning</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Utfyllnad för albumomslag</string>

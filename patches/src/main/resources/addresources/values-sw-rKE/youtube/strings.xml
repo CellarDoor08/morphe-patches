@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Ubora wa video</string>
   <string name="morphe_cast_ad_free_quality_summary">Ubora wa juu zaidi umetumwa kwenye kifaa cha Cast. Inacheza ubora wa chini zaidi wakati mtandao unapokuwa wa polepole</string>
   <string name="morphe_cast_ad_free_stop">Acha kutuma</string>
+  <string name="morphe_disable_tv_autoconnect_title">Zima muunganisho wa TV wa kiotomatiki</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Programu haijiunganishi yenyewe kwenye TV inayocheza video kwa akaunti hiyo hiyo, na haifungui rimoti ya TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Rejesha tabia ya zamani ya Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Kipindi cha Cast kinabaki kimeunganishwa unapochagua video tofauti au kufunga kicheza video, hivyo video zinaendelea kucheza kwenye TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

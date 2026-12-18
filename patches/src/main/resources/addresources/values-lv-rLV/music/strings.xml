@@ -474,6 +474,8 @@ Pāreju apturēšana mūzikas video skatīšanai var izraisīt melnu ekrānu da�
   <string name="morphe_music_miniplayer_glass_summary">Rāda peldošo miniatskaņotāju kā apaļu, puscaurspīdīgu stikla karti</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Apvienot ar navigācijas joslu</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Rāda stikla miniplejeru un stikla navigācijas joslu kā vienu stikla karti. Nepieciešama stikla navigācijas josla</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Izmantot normālu miniplejeru dziesmu tekstos un komentāros</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Rāda standartplejeru miniplatu stikla kartes vietā, kamēr ir atvērts dziesmu teksts, komentāri vai atskaņošanas rinda</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stikla miniatskaņotāja stils</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Saregulējiet stikla miniatskaņotāja stūru radiusu, vārsta atstarumu, malas spilgtumu un caurspīdīgumu ar priekšskatu</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Vārsta atstarums</string>

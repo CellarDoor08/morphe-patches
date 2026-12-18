@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Videokvaliteet</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast-seadmele saadetakse kõrgeim kvaliteet. Kui võrk on aeglane, esitatakse madalamad kvaliteed</string>
   <string name="morphe_cast_ad_free_stop">Lõpeta castimine</string>
+  <string name="morphe_disable_tv_autoconnect_title">Lülita automatic TV-ühendus välja</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Rakendus ei ühendu automaatselt TV-ga, kus esitatakse videot sama kontoga, ega ava TV-kaugjuhatsut</string>
   <string name="morphe_restore_old_cast_behavior_title">Taasta Casti vana käitumine</string>
   <string name="morphe_restore_old_cast_behavior_summary">Casti sessioon jääb aktiivseks ka siis, kui valitakse teine video või suletakse pleier, et videod mängiksid TV-s edasi</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">Жүзіргі миниплеерді дөңгеленген, жартылай мөлдір шыны карта ретінде көрсетеді</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Навигация жолағымен біріктіру</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Шыны миниплеерді және шыны навигация жолағын бір шыны карта ретінде көрсетеді. Шыны навигация жолағы қажет</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Мәтін мен түсініктемелерде қарапайым миниплеерді қолдану</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Мәтін, түсініктемелер немесе кезек парағы ашық болғанда шыны картаның орнына стандартты миниплеерді көрсетеді</string>
   <string name="morphe_music_miniplayer_glass_style_title">Шыны миниплеер стилі</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Шыны миниплеердің бұрыш радиусын, мұқаба жағына дейінгі арақашықтықты, жиегінің жарықтығын және мөлдірлігін алдын ала қарау арқылы реттеңіз</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Мұқаба арақашықтығы</string>

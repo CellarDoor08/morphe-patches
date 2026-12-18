@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">视频质量</string>
   <string name="morphe_cast_ad_free_quality_summary">向投屏设备发送的最高画质。在网络缓慢时将播放较低画质</string>
   <string name="morphe_cast_ad_free_stop">停止投屏</string>
+  <string name="morphe_disable_tv_autoconnect_title">禁用电视自动连接</string>
+  <string name="morphe_disable_tv_autoconnect_summary">应用不会自动连接到使用同一账号播放视频的电视，且不会打开电视遥控器</string>
   <string name="morphe_restore_old_cast_behavior_title">恢复旧版投屏行为</string>
   <string name="morphe_restore_old_cast_behavior_summary">在选择其他视频或关闭播放器时，仍保持投屏会话连接，防止视频在电视上被打断。</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

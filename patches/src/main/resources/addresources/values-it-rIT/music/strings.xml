@@ -474,6 +474,8 @@ Mettere in pausa il crossfade per guardare un video musicale può lasciare neri 
   <string name="morphe_music_miniplayer_glass_summary">Mostra il lettore minimizzato fluttuante come una scheda di vetro traslucida e arrotondata</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Unisci con la barra di navigazione</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Mostra il miniplayer glass e la barra di navigazione glass come un\'unica scheda glass. Richiede la barra di navigazione glass</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Usa il miniplayer normale nei testi e nei commenti</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Mostra il miniplayer standard invece della scheda in vetro quando i testi, i commenti o la coda sono aperti</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stile del lettore minimizzato in vetro</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Regola il raggio degli angoli, l\'imbottitura dell\'immagine, la luminosità del bordo e l\'opacità del lettore minimizzato in vetro, con un\'anteprima</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Imbottitura immagine</string>

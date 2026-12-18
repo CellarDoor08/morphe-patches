@@ -474,6 +474,8 @@ crossfade-ის შეჩერებამ მუსიკალური ვ�
   <string name="morphe_music_miniplayer_glass_summary">აჩვენებს მცურავ მინი-პლეიერს მომრგვალებული, გამჭვირვალე მინისებრი ბარათის სახით</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">გააერთვანეთ ნავიგაციის პანელთან</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">აჩვენებს მინის მინიპლეერსა და მინის ნავიგაციის პანელს, როგორც ერთ მინის ბარათს. საჭიროებს მინის ნავიგაციის პანელს</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">გამოიყენეთ ჩვეულებრივი მინიპლეიერი ტექსტებისა და კომენტარების დროს</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">აჩვენებს სტანდარტულ მინიპლეიერს შუშის ბარათის ნაცვლად, როდესაც ღიაა ტექსტები, კომენტარები ან მოლოდინის სია</string>
   <string name="morphe_music_miniplayer_glass_style_title">მინისებრი მინი-პლეიერის სტილი</string>
   <string name="morphe_music_miniplayer_glass_style_summary">დაარეგულირეთ კუთხის რადიუსი, გلافის დაცილება, კიდის სიკაშკაშე და მინისებრი მინი-პლეიერის გამჭვირვალობა, წინასწარი ნახვით</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">გلافის დაცილება</string>

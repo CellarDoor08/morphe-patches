@@ -474,6 +474,8 @@ Pauziranje Crossfade-a da biste gledali muzički spot može ostaviti neke spotov
   <string name="morphe_music_miniplayer_glass_summary">Prikazuje plutajući miniplejer kao zaobljenu, prozirnu staklenu karticu</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Spoji sa trakom za navigaciju</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Prikazuje stakleni mini-plejer i staklenu traku za navigaciju kao jednu staklenu karticu. Zahteva staklenu traku za navigaciju</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Koristi normalni mini-plejer u tekstovima pesama i komentarima</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Prikazuje standardni mini-plejer umesto staklene kartice dok su otvoreni tekstovi pesama, komentari ili lista za reprodukciju</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stil staklenog miniplejera</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Prilagodite radijus uglova, padding omota, osvetljenost ivice i providnost staklenog miniplejera, uz pregled</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding omota</string>

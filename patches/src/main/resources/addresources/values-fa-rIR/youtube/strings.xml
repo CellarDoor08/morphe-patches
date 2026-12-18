@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">کیفیت ویدیو</string>
   <string name="morphe_cast_ad_free_quality_summary">بالاترین کیفیت به دستگاه Cast ارسال می‌شود. در صورت کند بودن شبکه، کیفیت‌های پایین‌تر پخش می‌شوند</string>
   <string name="morphe_cast_ad_free_stop">توقف پخش</string>
+  <string name="morphe_disable_tv_autoconnect_title">غیرفعال کردن اتصال خودکار به تلویزیون</string>
+  <string name="morphe_disable_tv_autoconnect_summary">برنامه به‌طور خودکار به تلویزیونی که ویدئویی را با همان حساب کاربری پخش می‌کند متصل نمی‌شود و کنترل تلویزیون را باز نمی‌کند</string>
   <string name="morphe_restore_old_cast_behavior_title">بازگردانی رفتار قدیمی Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">هنگام انتخاب یک ویدیوی دیگر یا بستن پخش‌کننده، نشست Cast متصل می‌ماند تا ویدیوها به پخش خود روی تلویزیون ادامه دهند</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

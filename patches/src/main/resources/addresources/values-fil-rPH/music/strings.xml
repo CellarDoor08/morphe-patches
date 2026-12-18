@@ -474,6 +474,8 @@ Ang pag-pause ng crossfade para manood ng music video ay maaaring mag-iwan ng il
   <string name="morphe_music_miniplayer_glass_summary">Ipinapakita ang floating miniplayer bilang isang rounded at translucent na glass card</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">I-merge sa navigation bar</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Ipinapakita ang glass miniplayer at ang glass navigation bar bilang isang glass card. Kinakailangan ang glass navigation bar</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Gamitin ang normal na miniplayer sa mga liriko at komento</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Ipinapakita ang standard na miniplayer sa halip na glass card habang nakabukas ang mga liriko, komento, o queue sheet</string>
   <string name="morphe_music_miniplayer_glass_style_title">Istilo ng glass miniplayer</string>
   <string name="morphe_music_miniplayer_glass_style_summary">I-adjust ang corner radius, padding ng artwork, liwanag ng rim at opacity ng glass miniplayer, na may preview</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding ng artwork</string>

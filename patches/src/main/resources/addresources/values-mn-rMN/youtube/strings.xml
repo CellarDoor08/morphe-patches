@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Видеоны чанар</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast төхөөрөмж рүү хамгийн өндөр чанараар илгээнэ. Сүлжээ удаашрах үед чанар буурч тоглогдоно</string>
   <string name="morphe_cast_ad_free_stop">Cast-ийг зогсоох</string>
+  <string name="morphe_disable_tv_autoconnect_title">ЗҮГээр ТВ холболтыг идэвхгүй болгох</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Аппликейшн нь ижил бүртгэлтэй, видео тоглуулж буй ТВ-д автоматаар холбогдохгүй бөгөөд ТВ-ийн алсаа удирдлагыг нээхгүй</string>
   <string name="morphe_restore_old_cast_behavior_title">Cast-ын хуучин үйлдлийг сэргээх</string>
   <string name="morphe_restore_old_cast_behavior_summary">Өөр видео сонгох эсвэл тоглуулагчийг хаах үед Cast сешн холбогдсон хэвээр байх тул видео зурагт дээр үргэлжлэн тоглогдоно</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -474,6 +474,8 @@ Tạm dừng crossfade để xem video ca nhạc có thể khiến một số vi
   <string name="morphe_music_miniplayer_glass_summary">Hiển thị trình phát thu nhỏ dạng nổi như một thẻ kính bo tròn, bán trong suốt</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Hợp nhất với thanh điều hướng</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Hiển thị trình phát thu nhỏ dạng kính và thanh điều hướng dạng kính thành một thẻ kính duy nhất. Yêu cầu thanh điều hướng dạng kính</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Sử dụng trình phát thu nhỏ bình thường trong lời bài hát và bình luận</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Hiển thị trình phát thu nhỏ tiêu chuẩn thay vì thẻ kính khi mở lời bài hát, bình luận hoặc danh sách chờ</string>
   <string name="morphe_music_miniplayer_glass_style_title">Kiểu dáng trình phát thu nhỏ kính</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Điều chỉnh bán kính góc, lề ảnh bìa, độ sáng viền và độ mờ của trình phát thu nhỏ kính, kèm theo bản xem trước</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Lề ảnh bìa</string>

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Videon laatu</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast-laitteeseen lähetetään korkein laatu. Hitaalla verkolla toistetaan alemmat laadut</string>
   <string name="morphe_cast_ad_free_stop">Lopeta lähetys</string>
+  <string name="morphe_disable_tv_autoconnect_title">Poista automaattinen TV-yhteys käytöstä</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Sovellus ei yhdistä automaattisesti televisioon, jolla toistetaan videota samalla tilillä, eikä avaa television kaukosäädintä</string>
   <string name="morphe_restore_old_cast_behavior_title">Palauta vanha Cast-käyttäytyminen</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast-istunto pysyy yhdistettynä, kun valitaan eri video tai suljetaan soitin, jolloin videot jatkavat toistoa televisiossa</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

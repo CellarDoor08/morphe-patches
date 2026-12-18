@@ -474,6 +474,8 @@ Wstrzymanie przenikania, aby obejrzeć teledysk, może skutkować czarnym ekrane
   <string name="morphe_music_miniplayer_glass_summary">Wyświetla pływający miniodtwarzacz jako zaokrągloną, półprzezroczystą szklaną kartę</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Połącz z paskiem nawigacji</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Wyświetla szklany miniodtwarzacz i szklany pasek nawigacji jako jedną szklaną kartę. Wymaga szklanego paska nawigacji</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Używaj normalnego miniplayera w tekstach piosenek i komentarzach</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Wyświetla standardowy miniplayer zamiast szklanej karty podczas otwarcia tekstów piosenek, komentarzy lub listy kolejki</string>
   <string name="morphe_music_miniplayer_glass_style_title">Styl szklanego miniodtwarzacza</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Dostosuj promień zaokrąglenia rogów, odstęp okładki, jasność krawędzi oraz krycie szklanego miniodtwarzacza za pomocą podglądu</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Odstęp okładki</string>

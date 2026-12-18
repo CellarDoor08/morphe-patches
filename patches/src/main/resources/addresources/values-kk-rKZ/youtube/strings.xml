@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Бейне сапасы</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast құрылғысына ең жоғары сапа жіберіледі. Желі баяу болғанда төменгі сапалар ойнатылады</string>
   <string name="morphe_cast_ad_free_stop">Трансляцияны тоқтату</string>
+  <string name="morphe_disable_tv_autoconnect_title">ТВ-ге автоматты қосылуды өшіру</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Қосымша бір аккаунтпен бейнеойнатып жатқан ТВ-ге өздігінен қосылмайды және ТВ пультін ашпайды</string>
   <string name="morphe_restore_old_cast_behavior_title">Cast-тің ескі мінез-құлқын қалпына келтіру</string>
   <string name="morphe_restore_old_cast_behavior_summary">Басқа бейнені таңдағанда немесе плеерді жапқанда Cast сессиясы қосылып қалады, сондықтан бейнелер теледидарда ойнатыла береді</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Vaizdo kokybė</string>
   <string name="morphe_cast_ad_free_quality_summary">Į „Cast“ įrenginį siunčiama aukščiausia kokybė. Jei tinklo greitis mažas, vaizdas girthamas mažesne kokybe</string>
   <string name="morphe_cast_ad_free_stop">Stop transliukciją</string>
+  <string name="morphe_disable_tv_autoconnect_title">Išjungti automatinį TV ryšį</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Programėlė pati nesijungia prie TV, kuriame naudojant tą pačią paskyrą grojamas vaizdo įrašas, ir neatidaro TV nuotolinio valdymo</string>
   <string name="morphe_restore_old_cast_behavior_title">Atstatyti seną Cast elgseną</string>
   <string name="morphe_restore_old_cast_behavior_summary">Pasirenkant kitą vaizdo įrašą arba uždaryjant grotuvą, Cast sesija išlieka prijungta, todėl vaizdo įrašai toliau groja televizoriuje</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

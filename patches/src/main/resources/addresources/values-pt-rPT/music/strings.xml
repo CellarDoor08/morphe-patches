@@ -474,6 +474,8 @@ Pausar o crossfade para ver um videoclipe pode deixar alguns vídeos a preto. Pa
   <string name="morphe_music_miniplayer_glass_summary">Exibe o miniplayer flutuante como um cartão de vidro translúcido e arredondado</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Mesclar com a barra de navegação</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Exibe o miniplayer de vidro e a barra de navegação de vidro como um único cartão de vidro. Requer a barra de navegação de vidro</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Use miniplayer normal em letras e comentários</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Mostra o miniplayer padrão em vez do cartão de vidro enquanto as letras, comentários ou fila de reprodução estiverem abertos</string>
   <string name="morphe_music_miniplayer_glass_style_title">Estilo do miniplayer de vidro</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Ajusta o raio do canto, o preenchimento da capa, o brilho da borda e a opacidade do miniplayer de vidro, com uma pré-visualização</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Preenchimento da capa</string>

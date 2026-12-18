@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Ikhwalithi yevidiyo</string>
   <string name="morphe_cast_ad_free_quality_summary">Ikhwalithi ephakeme ithunyelwa kudivayisi ye-Cast. Idlala ikhwalithi ephansi lapho inethiwekhi ihamba kancane</string>
   <string name="morphe_cast_ad_free_stop">Yema ukuthumela</string>
+  <string name="morphe_disable_tv_autoconnect_title">Vala uxhumano lwe-TV oluzenzakalelayo</string>
+  <string name="morphe_disable_tv_autoconnect_summary">I-app ayizixhumi yodwa ku-TV edlala ividiyo ngakhawunti efanayo, futhi ayivuli irimothi le-TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Buyisela indlela yakudala ye-Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Iseshini ye-Cast ihlala ixhumene lapho ukhetha i-vidiyo ehlukile noma uvala i-player, ngakho ama-vidiyo aqhubeka adlalwe ku-TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

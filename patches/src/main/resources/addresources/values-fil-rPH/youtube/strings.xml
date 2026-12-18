@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Kalidad ng video</string>
   <string name="morphe_cast_ad_free_quality_summary">Pinakamataas na kalidad ang ipinapadala sa Cast device. Nagpe-play ito ng mas mababang kalidad kapag mabagal ang network</string>
   <string name="morphe_cast_ad_free_stop">Itigil ang pag-cast</string>
+  <string name="morphe_disable_tv_autoconnect_title">I-disable ang automatic na koneksyon sa TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Hindi kusa na kumokonekta ang app sa TV na nagpapatugtog ng video gamit ang parehong account, at hindi rin binubuksan ang remote ng TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Ibalik ang lumang gawi ng Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Mananatiling nakakonekta ang Cast session kapag pumipili ng ibang video o isinasara ang player, kaya patuloy na magpe-play ang mga video sa TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Video sifati</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast qurilmasiga eng yuqori sifat yuboriladi. Tarmoq sekin bo\'lganda pastroq sifatlarda ijro etiladi</string>
   <string name="morphe_cast_ad_free_stop">Uzatishni to\'xtatish</string>
+  <string name="morphe_disable_tv_autoconnect_title">TVga avtomatik ulanishni o\"chirish</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Ilova bir xil hisobdan video ijro etayotgan TVga mustaqil ravishda ulanmaydi va TV masofaviy boshqaruvini ochmaydi</string>
   <string name="morphe_restore_old_cast_behavior_title">Eski Cast xulqini tiklash</string>
   <string name="morphe_restore_old_cast_behavior_summary">Boshqa video tanlanganda yoki pleyerni yopganda Cast seansining aloqasi uzilmaydi, shuning uchun videolar televizorda ijro etilishda davom etadi</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

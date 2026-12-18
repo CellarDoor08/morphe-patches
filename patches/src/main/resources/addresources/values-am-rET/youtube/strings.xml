@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">የቪዲዮ ጥራት</string>
   <string name="morphe_cast_ad_free_quality_summary">ከፍተኛው ጥራት ወደ Cast መሣሪያው ይላካል። የኔትወርክ ፍጥነት ዝቅተኛ በሚሆንበት ጊዜ ዝቅተኛ ጥራቶችን ያጫውታል</string>
   <string name="morphe_cast_ad_free_stop">ላክ ማድረግን አቁም</string>
+  <string name="morphe_disable_tv_autoconnect_title">ራስ-ሰር የቲቪ ግንኙነትን አጥፋ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">መተግበሪያው በዚያው አካውንት ቪዲዮ በሚያጫውት ቲቪ ላይ በራሱ አይገናኝም፣ እንዲሁም የቲቪውን የርቀት መቆጣጠሪያ አይከፍትም</string>
   <string name="morphe_restore_old_cast_behavior_title">የድሮውን የ Cast ባህሪ ወደ ነበረበት መልስ</string>
   <string name="morphe_restore_old_cast_behavior_summary">ሌላ ቪዲዮ ሲመረጥ ወይም ፕሌየሩ ሲዘጋ የ Cast ክፍለ-ጊዜው ግንኙነቱ እንዳይቋረጥ ያደርጋል፣ ስለዚህ ቪዲዮዎች በቲቪው ላይ መጫወታቸውን ይቀጥላሉ</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

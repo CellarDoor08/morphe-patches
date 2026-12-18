@@ -474,6 +474,8 @@ Mettre le fondu enchaîné en pause pour regarder un clip vidéo peut entraîner
   <string name="morphe_music_miniplayer_glass_summary">Affiche le mini-lecteur flottant sous forme de carte en verre translucide aux bords arrondis</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Fusionner avec la barre de navigation</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Affiche le mini-lecteur en verre et la barre de navigation en verre sous forme d\'une seule carte en verre. Nécessite la barre de navigation en verre</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Utiliser le mini-lecteur normal dans les paroles et les commentaires</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Affiche le mini-lecteur standard au lieu de la carte en verre lorsque les paroles, les commentaires ou la file d\'attente sont ouverts</string>
   <string name="morphe_music_miniplayer_glass_style_title">Style du mini-lecteur en verre</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Ajustez le rayon d\'arrondi, la marge de la pochette, la luminosité du contour et l\'opacité du mini-lecteur en verre, avec un aperçu</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Marge de la pochette</string>
@@ -950,7 +952,7 @@ Cookies nécessaires : SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PA
   <string name="morphe_music_lyrics_import_ttml_stale">La chanson a changé pendant l\'importation du fichier</string>
   <string name="morphe_music_lyrics_saved">Enregistré</string>
   <string name="morphe_music_lyrics_written_by">Écrit par : %s</string>
-  <string name="morphe_music_lyrics_word_sync_title">Mettre en surbrillance les mots ou les syllabes synchronisés</string>
+  <string name="morphe_music_lyrics_word_sync_title">Mettre en évidence les mots ou les syllabes synchronisés</string>
   <string name="morphe_music_lyrics_word_sync_summary">Privilégier les paroles mot à mot lorsqu\'elles sont disponibles. Lorsque les paroles disposent d\'un minutage mot à mot, mettre en surbrillance chaque mot ou chaque syllabe en rythme avec la musique</string>
   <string name="morphe_music_lyrics_word_animation_mode_title">Style de mise en évidence des mots</string>
   <string name="morphe_music_lyrics_word_anim_style_label">Style de mise en évidence</string>

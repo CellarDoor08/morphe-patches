@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">ተንሳፋፊውን ሚኒፕሌየር እንደ ክብ፣ ግልጽ የብርጭቆ ካርድ አድርጎ ያሳየዋል</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">ከናቪጌሽን ባር ጋር አቀላቅል</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">የግላስ ሚኒፕሌየሩን እና የግላስ ናቪጌሽን ባሩን እንደ አንድ የግላስ ካርድ ያሳያል። የግላስ ናቪጌሽን ባርን ይጠይቃል</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">በግጥሞች እና አስተያየቶች ውስጥ መደበኛውን ሚኒፕሌየር ተጠቀም</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">ግጥሞች፣ አስተያየቶች ወይም የ очередь ዝርዝር ክፍት በሆነበት ጊዜ ከግላስ ካርዱ ይልቅ መደበኛውን ሚኒፕሌየር ያሳያል</string>
   <string name="morphe_music_miniplayer_glass_style_title">የብርጭቆ ሚኒፕሌየር ስታይል</string>
   <string name="morphe_music_miniplayer_glass_style_summary">የብርጭቆ ሚኒፕሌየሩን የጥግ ክብነት፣ የጥበብ ስራ ክፍተት፣ የጠርዝ ብርሃን እና ግልጽነት በቅድመ እይታ ያስተካክሉ</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">የጥበብ ስራ ክፍተት</string>

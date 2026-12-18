@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Квалитет на видеото</string>
   <string name="morphe_cast_ad_free_quality_summary">Највисок квалитет испратен до Cast уредот. Пушта понизок квалитет кога мрежата е бавна</string>
   <string name="morphe_cast_ad_free_stop">Прекини го пренесувањето</string>
+  <string name="morphe_disable_tv_autoconnect_title">Оневозможи автоматско поврзување со ТВ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Апликацијата не се поврзува сама со ТВ што репродуцира видео со истиот профил и не го отвора далечинското за ТВ</string>
   <string name="morphe_restore_old_cast_behavior_title">Враќање на старото однесување на Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Сесијата на Cast останува поврзана при избор на друго видео или затворање на плеерот, па така видеата продолжуваат да се репродуцираат на телевизорот</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

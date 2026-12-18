@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Chất lượng video</string>
   <string name="morphe_cast_ad_free_quality_summary">Chất lượng cao nhất được gửi đến thiết bị Cast. Video sẽ phát ở chất lượng thấp hơn khi mạng chậm</string>
   <string name="morphe_cast_ad_free_stop">Dừng truyền</string>
+  <string name="morphe_disable_tv_autoconnect_title">Tắt tự động kết nối TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Ứng dụng sẽ không tự động kết nối với TV đang phát video bằng cùng một tài khoản, và không mở điều khiển từ xa của TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Khôi phục hành vi Cast cũ</string>
   <string name="morphe_restore_old_cast_behavior_summary">Phiên Cast vẫn duy trì kết nối khi chọn video khác hoặc đóng trình phát, nhờ đó các video tiếp tục phát trên TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

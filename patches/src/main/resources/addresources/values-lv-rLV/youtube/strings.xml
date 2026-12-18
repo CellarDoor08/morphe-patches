@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Video kvalitāte</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast ierīcei tiek sūtīta augstākā kvalitāte. Ja tīkls darbojas lēni, tiek atskaņota zemāka kvalitāte</string>
   <string name="morphe_cast_ad_free_stop">Pārtraukt pārraidīšanu</string>
+  <string name="morphe_disable_tv_autoconnect_title">Aizliegt automātisku TV savienojumu</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Lietotne pati nesavienojas ar TV, kurā ar to pašu kontu tiek atskaņota video, un neizpēra TV tālvadību</string>
   <string name="morphe_restore_old_cast_behavior_title">Atjaunot vecāko Cast darbību</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast sesija paliek savienota, izvēloties citu video vai aizverot atskaņotāju, tādējādi video turpina skaitīties televizorā</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

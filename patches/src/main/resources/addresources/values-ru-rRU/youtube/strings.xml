@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Качество видео</string>
   <string name="morphe_cast_ad_free_quality_summary">На устройство Cast отправляется видео в самом высоком качестве. При медленном соединении качество будет снижено</string>
   <string name="morphe_cast_ad_free_stop">Остановить трансляцию</string>
+  <string name="morphe_disable_tv_autoconnect_title">Отключить автоматическое подключение к ТВ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Приложение не будет автоматически подключаться к ТВ, на котором воспроизводится видео под той же учетной записью, и не будет открывать пульт управления ТВ</string>
   <string name="morphe_restore_old_cast_behavior_title">Восстановить старое поведение Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Сеанс Cast остается активным при выборе другого видео или закрытии проигрывателя, поэтому видео продолжают воспроизводиться на ТВ</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

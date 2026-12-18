@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">ভিডিওর মান</string>
   <string name="morphe_cast_ad_free_quality_summary">কাস্ট ডিভাইসে সর্বোচ্চ মানের ভিডিও পাঠানো হয়েছে। নেটওয়ার্ক ধীর হলে এটি নিম্ন মানের ভিডিও চালায়</string>
   <string name="morphe_cast_ad_free_stop">কাস্টিং বন্ধ করুন</string>
+  <string name="morphe_disable_tv_autoconnect_title">স্বয়ংক্রিয় টিভি সংযোগ নিষ্ক্রিয় করুন</string>
+  <string name="morphe_disable_tv_autoconnect_summary">অ্যাপটি একই অ্যাকাউন্ট দিয়ে ভিডিও চালানোর কোনো টিভির সাথে নিজে থেকে সংযোগ স্থাপন করবে না এবং টিভির রিমোট খুলবে না</string>
   <string name="morphe_restore_old_cast_behavior_title">পুরানো Cast আচরণ পুনরুদ্ধার করুন</string>
   <string name="morphe_restore_old_cast_behavior_summary">অন্য কোনো ভিডিও নির্বাচন করার সময় বা প্লেয়ার বন্ধ করার সময় Cast সেশন সংযুক্ত থাকে, যাতে টিভি-তে ভিডিও চলতে থাকে</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

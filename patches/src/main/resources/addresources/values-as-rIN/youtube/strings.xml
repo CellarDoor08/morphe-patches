@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">ভিডিঅ’ৰ মান</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast ডিভাইচলৈ সৰ্বোচ্চ মানত পঠিয়াই দিয়া হয়। নেটৱৰ্ক লেহৰীয়া হ’লে ই কম মানত চলে</string>
   <string name="morphe_cast_ad_free_stop">Cast কৰা বন্ধ কৰক</string>
+  <string name="morphe_disable_tv_autoconnect_title">স্বয়ংক্ৰিয় TV সংযোগ নিষ্ক্ৰিয় কৰক</string>
+  <string name="morphe_disable_tv_autoconnect_summary">একেটা একাউণ্টৰে ভিডিঅ\' প্লে কৰা TV-ৰ সৈতে এই এপটোৱে নিজে সংযোগ নকৰে আৰু TV-ৰ ৰিমোটটো খোল নকৰে</string>
   <string name="morphe_restore_old_cast_behavior_title">পুৰণি Cast ব্যৱহাৰ পুনৰুদ্ধাৰ কৰক</string>
   <string name="morphe_restore_old_cast_behavior_summary">বেলেগ ভিডিঅ’ নিৰ্বাচন কৰিলে বা প্লেয়াৰটো বন্ধ কৰিলে Cast চেছনটো সংযুক্ত হৈ থাকে, যাতে টিভিৰত ভিডিঅ’বোৰ চলি থাকে</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

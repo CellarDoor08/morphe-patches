@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">Калкыган миниплеерди тегеректелген, жарым-жартылай тунук айнек карта катары көрсөтөт</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Навигация панели менен бириктирүү</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Шайма миниплеерди жана шайма навигация панелини бир шайма карта катары көрсөтөт. Шайма навигация панели талап кылынат</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Сөздөр жана комментарийлерде кадимки миниплеерди колдонуу</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Сөздөр, комментарийлер же кезек тизмеси ачык болгондо, айнек картанын ордуна стандарттуу миниплеерди көрсөтөт</string>
   <string name="morphe_music_miniplayer_glass_style_title">Айнек миниплеердин стили</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Айнек миниплеердин бурчтук радиусун, сүрөттүн четтеринин боштугун, четтеринин жарыктыгын жана тунуктугун алдын ала көрүү мүмкүнчүлүгү менен жөнгө салыңыз</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Сүрөттүн четтеринин боштугу</string>

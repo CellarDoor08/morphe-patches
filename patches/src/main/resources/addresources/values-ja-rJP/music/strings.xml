@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">フローティング ミニプレーヤーを、丸みを帯びた半透明のガラスカードとして表示します</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">ナビゲーション バーと統合</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">グラス ミニプレイヤーとグラス ナビゲーション バーを 1 つのグラス カードとして表示します。グラス ナビゲーション バーが必要です</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">歌詞やコメントで通常のミニプレーヤーを使用する</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">歌詞、コメント、またはキューシートが開いている間、グラスカードの代わりに標準のミニプレーヤーを表示します</string>
   <string name="morphe_music_miniplayer_glass_style_title">ガラス風ミニプレーヤーのスタイル</string>
   <string name="morphe_music_miniplayer_glass_style_summary">プレビューを見ながら、グラスミニプレーヤーの角の半径、アートワークのパディング、リムの明るさ、不透明度を調整します</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">アートワークのパディング</string>

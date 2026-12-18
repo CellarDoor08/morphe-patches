@@ -474,6 +474,8 @@ Låseskjermen eller varselet kan kort vise en utdatert tilstand midt i en overga
   <string name="morphe_music_miniplayer_glass_summary">Viser den flytende minispilleren som et avrundet, gjennomsiktig glasskort</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Slå sammen med navigasjonsfelt</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Viser glass-minispilleren og glass-navigasjonsfeltet som ett glasskort. Krever glass-navigasjonsfelt</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Bruk vanlig minispiller i sangtekster og kommentarer</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Viser den standard minispilleren i stedet for glasskortet mens sangtekster, kommentarer eller kø-arket er åpent</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stil for glassminispiller</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Juster hjørneradius, polstring for albumkunst, kantlyshet og gjennomsiktighet for glassminispilleren, med en forhåndsvisning</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Polstring for albumkunst</string>

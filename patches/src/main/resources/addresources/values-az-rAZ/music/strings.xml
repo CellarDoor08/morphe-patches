@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">Üzən kiçik oynadıcı kənarlarını dairəvi, yarımşəffaf şüşə kart kimi göstərir</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Naviqasiya paneli ilə birləşdir</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Şüşə miniplayeri və şüşə naviqasiya panelini tək bir şüşə kart kimi göstərir. Şüşə naviqasiya paneli tələb olunur</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Mahnı sözləri və şərhlərdə normal miniplayer-dən istifadə et</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Mahnı sözləri, şərhlər və ya növbə vərəqi açıq olduqda şüşə kart əvəzinə standart miniplayer-i göstərir</string>
   <string name="morphe_music_miniplayer_glass_style_title">Şüşə kiçik oynadıcı üslubu</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Önizləmə ilə şüşə kiçik oynadıcı künc radiusunu, üzlük boşluğunu, çərçivə parlaqlığını və qeyri-şəffaflığını tənzimlə</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Örtük boşluğu</string>

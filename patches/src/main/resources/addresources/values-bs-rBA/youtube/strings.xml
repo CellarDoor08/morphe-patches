@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Kvalitet videa</string>
   <string name="morphe_cast_ad_free_quality_summary">Najviši kvalitet se šalje na Cast uređaj. Reprodukuje se niži kvalitet kada je mreža spora</string>
   <string name="morphe_cast_ad_free_stop">Zaustavi castanje</string>
+  <string name="morphe_disable_tv_autoconnect_title">Onemogući automatsko povezivanje na TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Aplikacija se neće sama povezivati na TV koji reproducira video s istim računom i neće otvarati daljinski upravljač TV-a</string>
   <string name="morphe_restore_old_cast_behavior_title">Vrati staro Cast ponašanje</string>
   <string name="morphe_restore_old_cast_behavior_summary">Cast sesija ostaje povezana pri odabiru drugog videa ili zatvaranju plejera, tako da se videi nastavljaju reproducirati na TV-u</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

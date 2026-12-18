@@ -474,6 +474,8 @@ Ecranul de blocare sau notificarea pot afișa temporar o stare învechită în t
   <string name="morphe_music_miniplayer_glass_summary">Afișează miniplayerul plutitor ca pe un card de sticlă rotunjit și translucid</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Fusionare cu bara de navigare</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Afișează miniplayer-ul de sticlă și bara de navigare de sticlă ca un singur card de sticlă. Necesită bara de navigare de sticlă</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Utilizați miniplayerul normal în versuri și comentarii</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Afișează miniplayerul standard în locul cardului de sticlă în timp ce versurile, comentariile sau lista de așteptare sunt deschise</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stil miniplayer din sticlă</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Ajustează raza colțurilor, padding-ul copertii, luminozitatea marginii și opacitatea miniplayerului din sticlă, cu o previzualizare</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding copertă</string>

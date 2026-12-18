@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Videóminőség</string>
   <string name="morphe_cast_ad_free_quality_summary">A legmagasabb minőség kerül továbbításra a Cast eszközre. Lassú hálózat esetén alacsonyabb minőségeket játszik</string>
   <string name="morphe_cast_ad_free_stop">Továbbítás leállítása</string>
+  <string name="morphe_disable_tv_autoconnect_title">Automatikus TV-csatlakozás kikapcsolása</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Az alkalmazás nem csatlakozik önmagától olyan TV-hez, amely ugyanazzal a fiókkal játszik egy videót, és nem nyitja meg a TV távirányítóját</string>
   <string name="morphe_restore_old_cast_behavior_title">Régi Cast-viselkedés visszaállítása</string>
   <string name="morphe_restore_old_cast_behavior_summary">A Cast-menet kapcsolódva marad egy másik videó kiválasztásakor vagy a lejátszó bezárásakor, így a videók tovább futnak a TV-n</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

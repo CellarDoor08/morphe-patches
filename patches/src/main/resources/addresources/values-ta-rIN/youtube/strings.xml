@@ -60,6 +60,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">வீடியோ தரம்</string>
   <string name="morphe_cast_ad_free_quality_summary">மிக உயர்ந்த தரம் Cast சாதனத்திற்கு அனுப்பப்படுகிறது. நெட்வொர்க் மெதுவாக இருக்கும்போது இது குறைந்த தரத்தில் இயங்கும்</string>
   <string name="morphe_cast_ad_free_stop">காஸ்ட் செய்வதை நிறுத்து</string>
+  <string name="morphe_disable_tv_autoconnect_title">தானியங்கி டிவி இணைப்பை முடக்கு</string>
+  <string name="morphe_disable_tv_autoconnect_summary">ஒரே கணக்கைக் கொண்டு வீடியோவை இயக்கும் டிவியுடன் இந்த ஆப் தானாகவே இணைக்காது மற்றும் டிவியின் ரிமோட்டைத் திறக்காது</string>
   <string name="morphe_restore_old_cast_behavior_title">பழைய Cast செயல்பாட்டை மீட்டமைக்கவும்</string>
   <string name="morphe_restore_old_cast_behavior_summary">மற்றொரு வீடியோவைத் தேர்ந்தெடுக்கும்போது அல்லது பிளேயரை மூடும்போது Cast அமர்வு இணைக்கப்பட்டே இருக்கும், எனவே வீடியோக்கள் டிவியில் தொடர்ந்து இயங்கும்</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

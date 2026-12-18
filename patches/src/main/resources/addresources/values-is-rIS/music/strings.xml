@@ -474,6 +474,8 @@ Að gera hlé á crossfade til að horfa á tónlistarmyndband getur skilið sum
   <string name="morphe_music_miniplayer_glass_summary">Sýnir flوتandi smáspilarann sem runda, hálfgagnsæa glerkort</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Sameina við leiðsögustiku</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Sýnir gler-lágspilara og gler-leiðsögustiku sem einn glerkort. Krefst gler-leiðsögustiku</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Notaðu venjulegan smáspilara í textum og athugasmdum</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Sýnir staðlaðan smáspilara í stað gegnsærs korts á meðan textar, athugasmdir eða spilunarröð er opin</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stíll gler-smáspilara</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Stilltu horngeislun, fjölnun albúmmyndar, birtu randa og gagnsæi gler-smáspilarans með forskoðun</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Fjölnun albúmmyndar</string>

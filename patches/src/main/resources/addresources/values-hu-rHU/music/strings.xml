@@ -474,6 +474,8 @@ A crossfade szüneteltetése a zenei videó megtekintéséhez néhány videót f
   <string name="morphe_music_miniplayer_glass_summary">A lebeglő minilejátszó egy kerekletű, áttetsző üvegkártyaként jelenik meg</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Összevonás a navigációs sávval</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">A glass miniplayert és a glass navigációs sávot egyetlen glass kártyaként jeleníti meg. Ehhez a glass navigációs sáv szükséges</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Normál miniplayer használata a dalszövegekben és a kommentekben</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">A standard miniplayert jeleníti meg a glass kártya helyett, amíg a dalszövegek, a kommentek vagy a sorrend lista nyitva van</string>
   <string name="morphe_music_miniplayer_glass_style_title">Üveg minilejátszó stílusa</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Állítsa be az üveg minilejátszó sarkainak gömöléset, a borítók paddingjét, a szegély fényerőjét és az átlátszóságot, előnézettel</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Borítók paddingje</string>

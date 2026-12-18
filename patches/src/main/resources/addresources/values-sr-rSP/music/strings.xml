@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">Приказује плутајући миниплеер као заобиљену, полупровидну стаклену картицу</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Споји са траком за навигацију</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Приказује стаклени миниплејер и стаклену траку за навигацију као једну стаклену картицу. Захтева стаклену траку за навигацију</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Користи нормални миниплејер у текстовима песама и коментарима</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Приказује стандардни миниплејер уместо стаклене картице док су отворени текстови песама, коментари или листа за репродукцију</string>
   <string name="morphe_music_miniplayer_glass_style_title">Стил стакленог миниплеера</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Прилагодите радијус ивица, размак омотача, осветљење ивице и провидност стакленог миниплеера, уз преглед</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Размак омотача</string>

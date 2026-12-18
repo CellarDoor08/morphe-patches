@@ -474,6 +474,8 @@ Crossfade pauzeren om een muziekvideo te bekijken kan sommige video's zwart acht
   <string name="morphe_music_miniplayer_glass_summary">Toont de zwevende miniplayer als een afgeronde, doorschijnende glazen kaart</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Samenvoegen met navigatiebalk</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Toont de glazen miniplayer en de glazen navigatiebalk als één glazen kaart. Vereist de glazen navigatiebalk</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Gebruik normale miniplayer in songteksten en reacties</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Toont de standaard miniplayer in plaats van de glazen kaart terwijl de songteksten, reacties of wachtrij openstaan</string>
   <string name="morphe_music_miniplayer_glass_style_title">Stijl glazen miniplayer</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Pas de hoekstraal, de padding van de hoes, de randhelderheid en de opaciteit van de glazen miniplayer aan, inclusief voorbeeld</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding albumhoes</string>

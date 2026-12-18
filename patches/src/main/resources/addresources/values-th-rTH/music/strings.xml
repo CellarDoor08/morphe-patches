@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">แสดงมินิเพลเยอร์แบบลอยตัวเป็นแผ่นกระจกทรงมนโปร่งแสง</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">ผสานกับแถบนำทาง</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">แสดงมินิเพลเยอร์แบบกระจกและแถบนำทางแบบกระจกเป็นหนึ่งการ์ดกระจก ต้องใช้แถบนำทางแบบกระจก</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">ใช้มินิเพลเยอร์แบบปกติในเนื้อเพลงและคอมเมนต์</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">แสดงมินิเพลเยอร์มาตรฐานแทนการ์ดแบบกระจกในขณะที่เปิดเนื้อเพลง คอมเมนต์ หรือรายการคิว</string>
   <string name="morphe_music_miniplayer_glass_style_title">สไตล์มินิเพลเยอร์แบบกระจก</string>
   <string name="morphe_music_miniplayer_glass_style_summary">ปรับรัศมีมุม ระยะห่างของรูปหน้าปก ความสว่างของขอบ และความโปร่งใสของมินิเพลเยอร์แบบกระจก พร้อมตัวอย่างแสดงผล</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">ระยะห่างของรูปหน้าปก</string>

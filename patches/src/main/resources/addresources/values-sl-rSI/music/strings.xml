@@ -474,6 +474,8 @@ Začasna ustavitev crossfadea za ogled glasbenega videoposnetka lahko pusti neka
   <string name="morphe_music_miniplayer_glass_summary">Plavajoči mini predvajalnik prikaže kot zaokrojeno, polprozorno stekleno kartico</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Združi z navigacijsko vrstico</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Prikaže stekleni mini predvajalnik in stekleno navigacijsko vrstico kot eno stekleno kartico. Zahteva stekleno navigacijsko vrstico</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Uporabi običajen miniplayer v besedilih in komentarjih</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Prikaže standardni miniplayer namesto steklene kartice, ko so odprti besedila, komentarji ali seznam predvajanja</string>
   <string name="morphe_music_miniplayer_glass_style_title">Slog steklenega mini predvajalnika</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Prilagodite radij kotov, razmik umetniškega dela, svetlost robov in prozornost steklenega mini predvajalnika s predogledom</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Razmik umetniškega dela</string>

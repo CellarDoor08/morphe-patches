@@ -474,6 +474,8 @@ Pozastavení crossfade kvůli sledování hudebního videa může zanechat někt
   <string name="morphe_music_miniplayer_glass_summary">Zobrazuje plovoucí miniplayer jako zaoblenou, poloprůhlednou skleněnou kartu</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Sloučit s navigační lištou</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Zobrazí skleněný miniplayer a skleněnou navigační lištu jako jednu skleněnou kartu. Vyžaduje skleněnou navigační lištu</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Použít běžný miniplayer v textech písní a komentářích</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Zobrazuje standardní miniplayer namísto skleněné karty, když jsou otevřeny texty písní, komentáře nebo fronta</string>
   <string name="morphe_music_miniplayer_glass_style_title">Styl skleněného miniplayeru</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Upravte poloměr rohů, odsazení obrázku, jas okrajů a průhlednost skleněného miniplayeru s náhledem</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Odsazení obrázku</string>

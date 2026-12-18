@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Видео сапаты</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast түзүлүшүнө эң жогорку сапат жөнөтүлөт. Тармак жай иштегенде төмөн сапатта ойнотулат</string>
   <string name="morphe_cast_ad_free_stop">Жиберүүнү токтотуу</string>
+  <string name="morphe_disable_tv_autoconnect_title">ТВ менен автоматтык түрдө туташууну өчүрүү</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Тиркеме бир эле аккаунт менен видео ойнотуп жаткан ТВга өзүнөн-өзү туташпайт жана ТВнун пульттарын ачпайт</string>
   <string name="morphe_restore_old_cast_behavior_title">Эски Cast жүрүм-турумун калыбына келтирүү</string>
   <string name="morphe_restore_old_cast_behavior_summary">Башка видеону тандаганда же плеерди жапканда Cast сессиясы туташып калат, ошондуктан видеолор ТВ\'де ойноло берет</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

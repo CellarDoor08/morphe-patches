@@ -256,6 +256,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">மிதக்கும் மினிப்ளேயரை வட்ட வடிவ, ஒளிஊடுருவும் கிளாஸ் கார்டாகக் காண்பிக்கிறது</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">நேவிகேஷன் பாருடன் இணைக்கவும்</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">கிளாஸ் மினிபிளேயர் மற்றும் கிளாஸ் நேவிகேஷன் பாரை ஒரே கிளாஸ் கார்டாகக் காட்டுகிறது. இதற்கு கிளாஸ் நேவிகேஷன் பார் தேவை</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">வரிகள் மற்றும் கருத்துகளில் சாதாரண மினிபிளேயரைப் பயன்படுத்தவும்</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">வரிகள், கருத்துகள் அல்லது வரிசைத் தாள் திறந்திருக்கும் போது கிளாஸ் கார்டிற்குப் பதிலாக நிலையான மினிபிளேயரைக் காண்பிக்கிறது</string>
   <string name="morphe_music_miniplayer_glass_style_title">கிளாஸ் மினிபிளேயர் ஸ்டைல்</string>
   <string name="morphe_music_miniplayer_glass_style_summary">கிளாஸ் மினிபிளேயரின் மூலை ஆரம், கலைப்படைப்பு இடைவெளி, விளிம்பு பிரகாசம் மற்றும் ஒளிபுகும் தன்மை ஆகியவற்றை முன்னோட்டத்துடன் சரிசெய்யவும்</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">கலைப்படைப்பு இடைவெளி</string>

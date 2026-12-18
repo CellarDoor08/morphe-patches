@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">वीडियो क्वालिटी</string>
   <string name="morphe_cast_ad_free_quality_summary">Cast डिवाइस पर उच्चतम क्वालिटी भेजी जाती है। नेटवर्क धीमा होने पर यह कम क्वालिटी में चलता है</string>
   <string name="morphe_cast_ad_free_stop">कास्ट करना बंद करें</string>
+  <string name="morphe_disable_tv_autoconnect_title">ऑटोमैटिक TV कनेक्शन अक्षम करें</string>
+  <string name="morphe_disable_tv_autoconnect_summary">ऐप उसी खाते के साथ वीडियो चलाने वाले TV से अपने आप कनेक्ट नहीं होता है, और TV का रिमोट नहीं खोलता है</string>
   <string name="morphe_restore_old_cast_behavior_title">पुराना Cast व्यवहार पुनर्स्थापित करें</string>
   <string name="morphe_restore_old_cast_behavior_summary">कोई दूसरा वीडियो चुनने या प्लेयर बंद करने पर Cast सेशन कनेक्ट रहता है, जिससे टीवी पर वीडियो चलते रहते हैं</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

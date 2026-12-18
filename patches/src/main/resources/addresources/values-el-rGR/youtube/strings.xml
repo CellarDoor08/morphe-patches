@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Ποιότητα βίντεο</string>
   <string name="morphe_cast_ad_free_quality_summary">Αποστολή της υψηλότερης ποιότητας στη συσκευή Cast. Αναπαραγωγή χαμηλότερης ποιότητας όταν το δίκτυο είναι αργό</string>
   <string name="morphe_cast_ad_free_stop">Διακοπή μεταφοράς</string>
+  <string name="morphe_disable_tv_autoconnect_title">Απενεργοποίηση αυτόματης σύνδεσης με την τηλεόραση</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Η εφαρμογή δεν συνδέεται αυτόματα σε μια τηλεόραση που αναπαράγει ένα βίντεο με τον ίδιο λογαριασμό και δεν ανοίγει το τηλεχειριστήριο της τηλεόρασης</string>
   <string name="morphe_restore_old_cast_behavior_title">Επαναφορά παλιάς συμπεριφοράς Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Η συνεδρία Cast παραμένει συνδεδεμένη κατά την επιλογή διαφορετικού βίντεο ή το κλείσιμο του προγράμματος αναπαραγωγής, έτσι ώστε τα βίντεο να συνεχίσουν να αναπαράγονται στην τηλεόραση</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

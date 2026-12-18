@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Video-gehalte</string>
   <string name="morphe_cast_ad_free_quality_summary">Hoogste gehalte word na die Cast-toestel gestuur. Dit speel laer gehaltes wanneer die netwerk stadig is</string>
   <string name="morphe_cast_ad_free_stop">Stop cast</string>
+  <string name="morphe_disable_tv_autoconnect_title">Deaktiveer outomatiese TV-konneksie</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Die toepassing koppel nie vanself aan \'n TV wat \'n video met dieselfde rekening speel nie, en maak nie die TV se afstandbeheer oop nie</string>
   <string name="morphe_restore_old_cast_behavior_title">Herstel ou Cast-gedrag</string>
   <string name="morphe_restore_old_cast_behavior_summary">Die Cast-sessie bly verbind wanneer \'n ander video gekies word of die speler toegemaak word, sodat video\'s aanhou speel op die TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

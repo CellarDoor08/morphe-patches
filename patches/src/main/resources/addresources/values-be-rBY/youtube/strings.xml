@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Якасць відэа</string>
   <string name="morphe_cast_ad_free_quality_summary">На прыладу Cast адпраўляецца найвышэйшая якасць. Пры павольнай сетцы працуе ніжэйшая якасць</string>
   <string name="morphe_cast_ad_free_stop">Спыніць трансляцыю</string>
+  <string name="morphe_disable_tv_autoconnect_title">Адłączyć аўтаматычнае падключэнне да ТБ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Праграма не падключаецца самастойна да ТБ, на якой відэа праграецца з таго ж уліковага запісу, і не адкрывае дыстанцыйны пульт ТБ</string>
   <string name="morphe_restore_old_cast_behavior_title">ВернуьҬ давниӞtermineки араванье Эаваньци Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Сесия Эаваньци Cast застаецца падключанай пры выбары іншага відэа або закрыцці плэера, таму відэа працягваюць праігравацца на ТВ</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">ຄຸນນະພາບວິດີໂອ</string>
   <string name="morphe_cast_ad_free_quality_summary">ສົ່ງຄຸນນະພາບສູງສຸດໄປຍັງອຸປະກອນ Cast. ມັນຈະຫຼິ້ນຄຸນນະພາບທີ່ຕ່ຳລົງເມື່ອເຄືອຂ່າຍຊ້າ</string>
   <string name="morphe_cast_ad_free_stop">ຢຸດການ Cast</string>
+  <string name="morphe_disable_tv_autoconnect_title">ປິດການເຊື່ອມຕໍ່ TV ອັດຕະໂນມັດ</string>
+  <string name="morphe_disable_tv_autoconnect_summary">ແອັບຈະບໍ່ເຊື່ອມຕໍ່ດ້ວຍຕົນເອງກັບ TV ທີ່ຫຼິ້ນວິດີໂອດ້ວຍບັນຊີດຽວກັນ, ແລະ ຈະບໍ່ເປີດຣີໂມດຂອງ TV</string>
   <string name="morphe_restore_old_cast_behavior_title">ຟື້ນຟູພຶດຕິກຳການ Cast ແບບເກົ່າ</string>
   <string name="morphe_restore_old_cast_behavior_summary">ເຊດຊັນການ Cast ຈະຍັງຄົງເຊື່ອມຕໍ່ຢູ່ ເມື່ອເລືອກວິດີໂອອື່ນ ຫຼື ປິດເຄື່ອງຫຼິ້ນ, ດັ່ງນັ້ນວິດີໂອຈຶ່ງຫຼິ້ນຕໍ່ໄປໃນທີວີ</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

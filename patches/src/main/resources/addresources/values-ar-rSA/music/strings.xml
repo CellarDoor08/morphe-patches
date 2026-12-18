@@ -474,6 +474,8 @@ Second \"item\" text"</string>
   <string name="morphe_music_miniplayer_glass_summary">يظهر المشغل المصغر العائم كبطاقة زجاجية شفافة ومستديرة الحواف</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">دمج مع شريط التنقل</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">يعرض المشغل المصغر الزجاجي وشريط التنقل الزجاجي كبطاقة زجاجية واحدة. يتطلب وجود شريط التنقل الزجاجي</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">استخدام المشغل المصغر العادي في كلمات الأغاني والتعليقات</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">يعرض المشغل المصغر القياسي بدلاً من البطاقة الزجاجية أثناء فتح كلمات الأغاني أو التعليقات أو قائمة الانتظار</string>
   <string name="morphe_music_miniplayer_glass_style_title">نمط المشغل المصغر الزجاجي</string>
   <string name="morphe_music_miniplayer_glass_style_summary">ضبط نصف قطر الزاوية، وهوامش غلاف العمل الفني، وسطوع الحافة، وشفافية المشغل المصغر الزجاجي، مع معاينة</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">هوامش غلاف العمل الفني</string>

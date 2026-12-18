@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Qualidade do vídeo</string>
   <string name="morphe_cast_ad_free_quality_summary">Qualidade máxima enviada para o dispositivo de transmissão. Ele reproduz qualidades inferiores quando a rede está lenta</string>
   <string name="morphe_cast_ad_free_stop">Parar transmissão</string>
+  <string name="morphe_disable_tv_autoconnect_title">Desativar conexão automática com a TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">O app não se conecta automaticamente a uma TV que reproduz um vídeo com a mesma conta e não abre o controle remoto da TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Restaurar comportamento antigo da transmissão </string>
   <string name="morphe_restore_old_cast_behavior_summary">A sessão da transmissão permanece conectada ao selecionar um vídeo diferente ou fechar o reprodutor, para que os vídeos continuem sendo reproduzidos na TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -474,6 +474,8 @@ Menjeda crossfade untuk menonton video musik dapat membuat beberapa video menjad
   <string name="morphe_music_miniplayer_glass_summary">Menampilkan pemutar mini mengambang sebagai kartu kaca transparan yang bulat</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Gabungkan dengan bilah navigasi</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Menampilkan miniplayer kaca dan bilah navigasi kaca sebagai satu kartu kaca. Memerlukan bilah navigasi kaca</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Gunakan miniplayer normal di lirik dan komentar</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Menampilkan miniplayer standar sebagai pengganti kartu kaca saat lirik, komentar, atau lembar antrean terbuka</string>
   <string name="morphe_music_miniplayer_glass_style_title">Gaya pemutar mini kaca</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Sesuaikan radius sudut, padding karya seni, kecerahan tepi, dan opasitas pemutar mini kaca, dengan pratinjau</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding karya seni</string>

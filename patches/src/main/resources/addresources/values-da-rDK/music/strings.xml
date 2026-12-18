@@ -474,6 +474,8 @@ Hvis du sætter crossfade på pause for at se en musikvideo, kan nogle videoer f
   <string name="morphe_music_miniplayer_glass_summary">Viser den flydende miniafspiller som et afrundet, gennemsigtigt glass-kort</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Flet med navigationsbjælken</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Viser glass miniplayer og glass navigationsbjælke som ét glass-kort. Kræver glass navigationsbjælke</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Brug normal miniplayer i sangtekster og kommentarer</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Viser den standard miniplayer i stedet for glaskortet, mens sangtekster, kommentarer eller køen er åben</string>
   <string name="morphe_music_miniplayer_glass_style_title">Glass-miniafspillerens stil</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Juster hjørneradius, padding for albumcover, kantens lysstyrke og gennemsigtighed for glass-miniafspilleren med en forhåndsvisning</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Padding for albumcover</string>

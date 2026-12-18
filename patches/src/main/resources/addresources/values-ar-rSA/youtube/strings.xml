@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">جودة الفيديو</string>
   <string name="morphe_cast_ad_free_quality_summary">يتم إرسال أعلى جودة إلى جهاز البث. ويتم تشغيل جودات أقل عندما تكون الشبكة بطيئة</string>
   <string name="morphe_cast_ad_free_stop">إيقاف البث</string>
+  <string name="morphe_disable_tv_autoconnect_title">تعطيل الاتصال التلقائي بالتلفاز</string>
+  <string name="morphe_disable_tv_autoconnect_summary">لن يتصل التطبيق تلقائياً بالتلفاز الذي يشغل مقطع فيديو بنفس الحساب، ولن يفتح جهاز التحكم عن بُعد الخاص بالتلفاز</string>
   <string name="morphe_restore_old_cast_behavior_title">استعادة سلوك البث القديم</string>
   <string name="morphe_restore_old_cast_behavior_summary">تظل جلسة البث متصلة عند اختيار فيديو مختلف أو إغلاق المشغل، بحيث تستمر الفيديوهات في التشغيل على التلفاز</string>
   <!-- interaction.channelsearch.channelSearchPatch -->
@@ -247,9 +249,9 @@ Second \"item\" text"</string>
   <string name="morphe_keyboard_shortcuts_screen_summary">التحكم في المشغل من لوحة مفاتيح مادية</string>
   <string name="morphe_keyboard_shortcuts_title">اختصارات لوحة المفاتيح</string>
   <string name="morphe_keyboard_shortcuts_summary">إضافة الاختصارات التي يوفرها الموقع الإلكتروني إلى التطبيق. يتم تجاهل المفاتيح أثناء الكتابة</string>
-  <string name="morphe_keyboard_shortcut_play_pause_title">المفتاح K للتشغيل والإيقاف المؤقت</string>
+  <string name="morphe_keyboard_shortcut_play_pause_title">المفتاح K للتشغيل والإيقاف</string>
   <string name="morphe_keyboard_shortcut_hold_speed_title">اضغط باستمرار على المسافة لزيادة السرعة</string>
-  <string name="morphe_keyboard_shortcut_hold_speed_summary">الضغط باستمرار على المسافة يشغل الفيديو بضعف السرعة حتى تترك المفتاح، بدلاً من التشغيل والإيقاف المتكرر. أما الضغط العادي على المسافة فيستمر في التشغيل والإيقاف المؤقت</string>
+  <string name="morphe_keyboard_shortcut_hold_speed_summary">الضغط باستمرار على المسافة يشغل الفيديو بضعف السرعة حتى تترك المفتاح، بدلًا من التشغيل والإيقاف المتكرر. أما الضغط العادي على المسافة فيستمر في التشغيل والإيقاف</string>
   <string name="morphe_keyboard_shortcut_seek_title">المفتاحان J و L للرجوع للخلف والتقديم السريع</string>
   <string name="morphe_keyboard_shortcut_seek_length_title">طول مدة الرجوع و التقديم السريع</string>
   <string name="morphe_keyboard_shortcut_seek_length_entry_5s">5 ثوانٍ</string>
@@ -260,7 +262,7 @@ Second \"item\" text"</string>
   <string name="morphe_keyboard_shortcut_speed_title">مفتاح Shift مع , و . لتغيير السرعة</string>
   <string name="morphe_keyboard_shortcut_speed_summary">كل ضغطة تغير سرعة التشغيل بمقدار ربع</string>
   <string name="morphe_keyboard_shortcut_step_title">المفتاحان , و . للتنقل خطوة بخطوة عبر الفيديو</string>
-  <string name="morphe_keyboard_shortcut_step_summary">يتوقف وينتقل حوالي إطار واحد. يتم البحث حسب الوقت بدلاً من الإطار، لذا فإن الخطوة تهبط على إطار قريب بدلاً من الإطار التالي بالضبط</string>
+  <string name="morphe_keyboard_shortcut_step_summary">يتوقف وينتقل حوالي إطار واحد. يتم البحث حسب الوقت بدلًا من الإطار، لذا فإن الخطوة تهبط على إطار قريب بدلًا من الإطار التالي بالضبط</string>
   <string name="morphe_keyboard_shortcut_start_end_title">ينتقل مفتاحا Home و End إلى النهايات</string>
   <string name="morphe_keyboard_shortcut_percentage_title">الأرقام من 0 إلى 9 تنتقل عبر الفيديو</string>
   <string name="morphe_keyboard_shortcut_percentage_summary">ينتقل إلى ذلك العشر من الفيديو، لذا فإن الرقم 5 يعني المنتصف</string>
@@ -270,7 +272,7 @@ Second \"item\" text"</string>
   <string name="morphe_keyboard_shortcut_mute_summary">يكتم مستوى صوت الوسائط، لأن التطبيق لا يوفر طريقة لكتم المشغل بمفرده</string>
   <string name="morphe_keyboard_shortcut_fullscreen_title">مفتاح F يبدل إلى ملء الشاشة</string>
   <string name="morphe_keyboard_shortcut_miniplayer_title">تصغير المشغل</string>
-  <string name="morphe_keyboard_shortcut_miniplayer_summary">يضع المشغل في الزاوية، ويعيده مرة أخرى. لا يفعل شيئاً في وضع ملء الشاشة، حيث يؤدي الرجوع إلى الخروج من وضع ملء الشاشة بدلاً من ذلك</string>
+  <string name="morphe_keyboard_shortcut_miniplayer_summary">يضع المشغل في الزاوية، ويعيده مرة أخرى. لا يفعل شيئًا في وضع ملء الشاشة، حيث يؤدي الرجوع إلى الخروج من وضع ملء الشاشة بدلًا من ذلك</string>
   <string name="morphe_keyboard_shortcut_next_previous_title">مفتاح Shift مع N و P لتغيير الفيديو</string>
   <string name="morphe_keyboard_shortcut_next_previous_summary">يضغط على زري التالي والسابق في المشغل، لذا لن يحدث شيء إذا كان المشغل لا يوفر هذه الخيارات</string>
   <string name="morphe_keyboard_shortcut_search_title">مفتاح Control و F لفتح البحث</string>
@@ -279,7 +281,7 @@ Second \"item\" text"</string>
   <string name="morphe_keyboard_shortcuts_show_list_title">مفتاح Control يفتح قائمة الاختصارات</string>
   <string name="morphe_keyboard_shortcuts_show_list_summary">يفتح التطبيق قائمة الاختصارات الخاصة به عند الضغط على مفتاح Control بمفرده. قم بإيقاف هذا الخيار لمنع ذلك. سيظل مفتاح Control يعمل كجزء من الاختصارات</string>
   <string name="morphe_keyboard_shortcuts_hide_controls_title">إبقاء عناصر تحكم المشغل مخفية</string>
-  <string name="morphe_keyboard_shortcuts_hide_controls_summary">يمنع ظهور عناصر تحكم المشغل عند إيقاف التشغيل أو البحث باستخدام اختصار، بما أنك استخدمت لوحة المفاتيح بدلاً من الأزرار</string>
+  <string name="morphe_keyboard_shortcuts_hide_controls_summary">يمنع ظهور عناصر تحكم المشغل عند إيقاف التشغيل أو البحث باستخدام اختصار، بما أنك استخدمت لوحة المفاتيح بدلًا من الأزرار</string>
   <!-- interaction.loop.loopCountPatch -->
   <string name="morphe_loop_count_screen_title">عدد مرات التكرار</string>
   <string name="morphe_loop_count_screen_summary">اختر عدد مرات تكرار الفيديو قبل الانتقال إلى الفيديو التالي</string>
@@ -1017,7 +1019,7 @@ Second \"item\" text"</string>
   <string name="morphe_transcript_search_ai_hint">البحث عن كلمات أو عبارات منطوقة في النص المكتوب للفيديو والانتقال إلى الطوابع الزمنية الخاصة بها</string>
   <string name="morphe_transcript_search_summary">إضافة زر بحث إلى لوحة النص المكتوب للعثور على الكلمات المنطوقة، وتمييز المطابقات على شريط التمرير، والتنقل بين المطابقات</string>
   <string name="morphe_transcript_search_flyout_title">عرض في قائمة المشغل</string>
-  <string name="morphe_transcript_search_flyout_summary">إضافة عنصر \"البحث في النص المكتوب\" إلى قائمة مشغل الفيديو</string>
+  <string name="morphe_transcript_search_flyout_summary">إضافة عنصر البحث في النص المكتوب إلى قائمة مشغل الفيديو</string>
   <string name="morphe_transcript_search_menu_title">البحث في النص المكتوب</string>
   <string name="morphe_transcript_search_hint">البحث عن الكلمات المنطوقة</string>
   <string name="morphe_transcript_search_line_one">سطر واحد</string>

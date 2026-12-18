@@ -474,6 +474,8 @@ Pausar el fundido para ver un vídeo musical puede dejar algunos vídeos en negr
   <string name="morphe_music_miniplayer_glass_summary">Muestra el reproductor en miniatura flotante como una tarjeta de cristal redondeada y translúcida</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Fusionar con la barra de navegación</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Muestra el miniplayer de cristal y la barra de navegación de cristal como una sola tarjeta de cristal. Requiere la barra de navegación de cristal</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Usar el miniplayer normal en letras y comentarios</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Muestra el miniplayer estándar en lugar de la tarjeta de cristal mientras la hoja de letras, comentarios o cola esté abierta</string>
   <string name="morphe_music_miniplayer_glass_style_title">Estilo del reproductor en miniatura de cristal</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Ajusta el radio de la esquina, el relleno de la carátula, el brillo del borde y la opacidad del reproductor en miniatura de cristal, con una vista previa</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Relleno de la carátula</string>

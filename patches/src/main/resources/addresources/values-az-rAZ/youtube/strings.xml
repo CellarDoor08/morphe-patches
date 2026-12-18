@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Video keyfiyyəti</string>
   <string name="morphe_cast_ad_free_quality_summary">Yayım cihazına ən yüksək keyfiyyət göndərilir. Şəbəkə zəif olduqda daha aşağı keyfiyyətlərdə oynadılır</string>
   <string name="morphe_cast_ad_free_stop">Yayımı dayandır</string>
+  <string name="morphe_disable_tv_autoconnect_title">TV-yə avtomatik qoşulmanı söndür</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Tətbiq, eyni hesabla video oxadan TV-yə avtomatik qoşulmur və TV-nin məsafədən idarəetmə pultunu açmır</string>
   <string name="morphe_restore_old_cast_behavior_title">Köhnə Yayım davranışını bərpa et</string>
   <string name="morphe_restore_old_cast_behavior_summary">Başqa video seçdikdə və ya oynadıcını bağladıqda Yayım sessiyası qoşulu qalır, buna görə də videolar televizorda oynadılmağa davam edir</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

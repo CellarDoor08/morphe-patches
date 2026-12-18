@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">ビデオ画質</string>
   <string name="morphe_cast_ad_free_quality_summary">最高画質でCastデバイスに送信されます。ネットワークが遅い場合は低画質で再生されます</string>
   <string name="morphe_cast_ad_free_stop">キャストを停止</string>
+  <string name="morphe_disable_tv_autoconnect_title">TVへの自動接続を無効にする</string>
+  <string name="morphe_disable_tv_autoconnect_summary">同じアカウントで動画を再生しているTVにアプリが自動的に接続しなくなり、TVのリモコンも開かなくなります</string>
   <string name="morphe_restore_old_cast_behavior_title">以前のCast動作を復元する</string>
   <string name="morphe_restore_old_cast_behavior_summary">キャスト セッションは、別の動画を選択したりプレーヤーを閉じたりしても接続されたままになるため、テレビで動画の再生が継続されます</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

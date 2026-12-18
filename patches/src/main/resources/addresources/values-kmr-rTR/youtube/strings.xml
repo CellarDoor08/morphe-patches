@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Kalîteya vîdyoyê</string>
   <string name="morphe_cast_ad_free_quality_summary">Kalîteya herî bilind ji bo amûrê Cast tê şandin. Gava tor hêdî ye, kalîteyên kêmtir lê dide</string>
   <string name="morphe_cast_ad_free_stop">Castkirinê rawestîne</string>
+  <string name="morphe_disable_tv_autoconnect_title">Girtina TV ya otomatîk rawestîne</string>
+  <string name="morphe_disable_tv_autoconnect_summary">App bi xwe nagirêje TVyekê ku vîdyoyekî bi hesabê heman dileyize, û kontrolkerê TVyê naveke</string>
   <string name="morphe_restore_old_cast_behavior_title">Rêvegera tevgera kevn a Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Dema vîdyoyeke din tê hilbijartin an lîstera tê girtin, rûniştina Cast spîr girêdayî dimîne, da ku vîdyo li ser TVyê berdewam bikin lîkirinê</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Kvalita videa</string>
   <string name="morphe_cast_ad_free_quality_summary">Na Cast zariadenie sa posiela najvyššia kvalita. Pri pomalšej sieti sa prehrávajú nižšie kvality</string>
   <string name="morphe_cast_ad_free_stop">Zastaviť prenos</string>
+  <string name="morphe_disable_tv_autoconnect_title">Zakázať automatické pripojenie k TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">Aplikácia sa automaticky nepripojí k televízoru, ktorý prehráva video s rovnakým účtom, a neotvorí diaľkový ovladač televízora</string>
   <string name="morphe_restore_old_cast_behavior_title">Obnoviť staré správanie Cast</string>
   <string name="morphe_restore_old_cast_behavior_summary">Pri výbere iného videa alebo zatvorení prehrávača zostáva relia Cast pripojená, takže videá sa na TV prehrávajú ďalej</string>
   <!-- interaction.channelsearch.channelSearchPatch -->

@@ -74,6 +74,8 @@ Second \"item\" text"</string>
   <string name="morphe_cast_ad_free_quality_title">Qualité vidéo</string>
   <string name="morphe_cast_ad_free_quality_summary">Qualité maximale envoyée à l\'appareil \'Caster\'. Des qualités inférieures sont utilisées lorsque le réseau est lent</string>
   <string name="morphe_cast_ad_free_stop">Arrêter le casting</string>
+  <string name="morphe_disable_tv_autoconnect_title">Désactiver la connexion automatique à la TV</string>
+  <string name="morphe_disable_tv_autoconnect_summary">L\'application ne se connecte pas d\'elle-même à une TV qui diffuse une vidéo avec le même compte, et n\'ouvre pas la télécommande de la TV</string>
   <string name="morphe_restore_old_cast_behavior_title">Rétablir l\'ancien comportement \'Caster\'</string>
   <string name="morphe_restore_old_cast_behavior_summary">La session \'Caster\' reste connectée lorsque vous sélectionnez une autre vidéo ou fermez le lecteur, afin que les vidéos continuent d\'être lues sur la TV</string>
   <!-- interaction.channelsearch.channelSearchPatch -->
@@ -244,12 +246,12 @@ Dossier d'exportation : %s"</string>
   <string name="morphe_hold_gesture_unlock_on_video_change_summary">Une vitesse verrouillée prend fin lorsqu\'une autre vidéo démarre</string>
   <!-- interaction.keyboard.keyboardShortcutsPatch -->
   <string name="morphe_keyboard_shortcuts_screen_title">Raccourcis clavier</string>
-  <string name="morphe_keyboard_shortcuts_screen_summary">Contrôler le lecteur depuis un clavier physique</string>
+  <string name="morphe_keyboard_shortcuts_screen_summary">Contrôler le lecteur à l\'aide d\'un clavier physique</string>
   <string name="morphe_keyboard_shortcuts_title">Raccourcis clavier</string>
   <string name="morphe_keyboard_shortcuts_summary">Ajoute à l\'application les raccourcis clavier du site web. Les touches sont ignorées lorsque vous saisissez du texte</string>
   <string name="morphe_keyboard_shortcut_play_pause_title">K pour lire et mettre en pause</string>
-  <string name="morphe_keyboard_shortcut_hold_speed_title">Appuyer longuement sur \'Espace\' pour accélérer</string>
-  <string name="morphe_keyboard_shortcut_hold_speed_summary">Appuyer longuement sur \'Espace\' permet de lire la vidéo en vitesse double jusqu\'à ce que vous la relâchiez, au lieu d\'alterner sans cesse entre lecture et pause. Un appui sur \'Espace\' permet toujours de lire et de mettre en pause la lecture</string>
+  <string name="morphe_keyboard_shortcut_hold_speed_title">Maintenir la barre d\'espace pour accélérer</string>
+  <string name="morphe_keyboard_shortcut_hold_speed_summary">Maintenir la barre d\'espace enfoncée permet de lire à vitesse double jusqu\'à ce que vous la relâchiez, au lieu d\'alterner sans cesse entre lecture et pause. Un appui sur la barre d\'espace permet toujours de lire et de mettre en pause</string>
   <string name="morphe_keyboard_shortcut_seek_title">J et L pour revenir en arrière et avancer rapidement</string>
   <string name="morphe_keyboard_shortcut_seek_length_title">Durée du retour en arrière &amp; de l\'avance rapide</string>
   <string name="morphe_keyboard_shortcut_seek_length_entry_5s">5 secondes</string>
@@ -260,26 +262,27 @@ Dossier d'exportation : %s"</string>
   <string name="morphe_keyboard_shortcut_speed_title">Maj avec , et . pour changer la vitesse</string>
   <string name="morphe_keyboard_shortcut_speed_summary">Chaque appui change la vitesse de lecture d\'un quart</string>
   <string name="morphe_keyboard_shortcut_step_title">, et . pour naviguer dans la vidéo</string>
-  <string name="morphe_keyboard_shortcut_step_summary">Met en pause et déplace d\'environ une image. Le déplacement se fait par temps plutôt que par image, donc une étape arrive sur une image proche plutôt que la suivante exactement</string>
-  <string name="morphe_keyboard_shortcut_start_end_title">Début et Fin permettent d\'aller aux extrémités</string>
+  <string name="morphe_keyboard_shortcut_step_summary">Met en pause et avance ou recule d\'environ une image. Le déplacement s\'effectuant par durée et non par image, chaque appui atteint une image proche plutôt que la suivante exactement</string>
+  <string name="morphe_keyboard_shortcut_start_end_title">Début et fin pour accéder aux extrémités de la vidéo</string>
   <string name="morphe_keyboard_shortcut_percentage_title">0 à 9 pour naviguer dans la vidéo</string>
-  <string name="morphe_keyboard_shortcut_percentage_summary">Passe à ce dixième de la vidéo ; donc 5 correspond à la moitié</string>
-  <string name="morphe_keyboard_shortcut_volume_title">Les flèches haut et bas pour changer le volume</string>
+  <string name="morphe_keyboard_shortcut_percentage_summary">Passe à ce un dixième de la vidéo : 5 correspond à la moitié</string>
+  <string name="morphe_keyboard_shortcut_volume_title">Flèches haut et bas pour régler le volume</string>
   <string name="morphe_keyboard_shortcut_volume_summary">Uniquement lorsqu\'une vidéo est ouverte. Partout ailleurs, les flèches permettent de naviguer entre les éléments à l\'écran, et ce raccourci les détourne de cet usage</string>
   <string name="morphe_keyboard_shortcut_mute_title">M pour couper le son</string>
-  <string name="morphe_keyboard_shortcut_mute_summary">Coupe le volume multimédia, car l\'application ne propose aucun moyen de couper le son du lecteur par elle-même</string>
-  <string name="morphe_keyboard_shortcut_fullscreen_title">F bascule le plein écran</string>
-  <string name="morphe_keyboard_shortcut_miniplayer_title">I réduit le lecteur</string>
-  <string name="morphe_keyboard_shortcut_miniplayer_summary">Place le lecteur dans le coin, et le fait réapparaître. Ne fait rien en plein écran, où le retour permet plutôt de quitter le plein écran</string>
-  <string name="morphe_keyboard_shortcut_next_previous_title">Maj avec N et P change la vidéo</string>
-  <string name="morphe_keyboard_shortcut_next_previous_summary">Appuie sur les boutons suivant et précédent du lecteur, donc rien ne se passe là où le lecteur ne les propose pas</string>
-  <string name="morphe_keyboard_shortcut_search_title">Control et F ouvrent la recherche</string>
-  <string name="morphe_keyboard_shortcut_refresh_title">Control et R rechargent le flux</string>
-  <string name="morphe_keyboard_shortcut_refresh_summary">Recharge le flux comme lorsque vous le tirez vers le bas. Ne fonctionne que lorsqu\'il y a un flux à tirer</string>
-  <string name="morphe_keyboard_shortcuts_show_list_title">Control ouvre la liste des raccourcis</string>
-  <string name="morphe_keyboard_shortcuts_show_list_summary">L\'application ouvre sa propre liste de raccourcis lorsque Control est pressé seul. Désactivez cette option pour arrêter cela. Control fonctionne toujours dans le cadre d\'un raccourci</string>
-  <string name="morphe_keyboard_shortcuts_hide_controls_title">Maintenir les commandes du lecteur masquées</string>
-  <string name="morphe_keyboard_shortcuts_hide_controls_summary">Empêche l\'apparition des commandes du lecteur lorsqu\'un raccourci met en pause ou effectue un saut, puisque vous utilisez le clavier plutôt que les boutons</string>
+  <string name="morphe_keyboard_shortcut_mute_summary">Coupe le son du volume média, car l\'application ne permet pas de couper le son du lecteur indépendamment</string>
+  <string name="morphe_keyboard_shortcut_fullscreen_title">F pour basculer en plein écran
+</string>
+  <string name="morphe_keyboard_shortcut_miniplayer_title">I pour réduire le lecteur</string>
+  <string name="morphe_keyboard_shortcut_miniplayer_summary">Réduit le lecteur dans un coin, puis le fait réapparaître. Sans effet en plein écran, où le retour permet plutôt de quitter le plein écran</string>
+  <string name="morphe_keyboard_shortcut_next_previous_title">Maj avec N et P pour changer de vidéo</string>
+  <string name="morphe_keyboard_shortcut_next_previous_summary">Appuie sur les boutons \'Suivant\' et \'Précédent\' du lecteur, rien ne se passe donc là où le lecteur ne les propose pas</string>
+  <string name="morphe_keyboard_shortcut_search_title">Ctrl et F pour ouvrir la recherche</string>
+  <string name="morphe_keyboard_shortcut_refresh_title">Ctrl et R pour actualiser le flux</string>
+  <string name="morphe_keyboard_shortcut_refresh_summary">Actualise le flux comme lorsqu\'on le tire vers le bas. Fonctionne uniquement là où il est possible de tirer le flux vers le bas</string>
+  <string name="morphe_keyboard_shortcuts_show_list_title">Ctrl pour ouvrir la liste des raccourcis</string>
+  <string name="morphe_keyboard_shortcuts_show_list_summary">L\'application ouvre sa propre liste de raccourcis lorsque la touche Ctrl est pressée seule. Désactivez cette option pour empêcher son affichage. Ctrl reste fonctionnelle dans les combinaisons de raccourcis</string>
+  <string name="morphe_keyboard_shortcuts_hide_controls_title">Garder les contrôles du lecteur masqués</string>
+  <string name="morphe_keyboard_shortcuts_hide_controls_summary">Empêche les contrôles du lecteur de s\'afficher lorsqu\'un raccourci met en pause ou navigue dans la vidéo, puisque vous utilisez le clavier plutôt que les boutons</string>
   <!-- interaction.loop.loopCountPatch -->
   <string name="morphe_loop_count_screen_title">Nombre de boucles</string>
   <string name="morphe_loop_count_screen_summary">Choisissez combien de fois une vidéo doit être lue en boucle avant de passer à la suivante</string>
@@ -769,7 +772,7 @@ Pour accéder aux Paramètres, activez le bouton 'Paramètres' via 'Navigation' 
   <string name="morphe_player_top_buttons_background_summary">Affiche également l\'arrière-plan derrière les boutons de contrôle situés en haut du lecteur, afin qu\'ils restent lisibles sur une vidéo lumineuse</string>
   <!-- layout.buttons.overlay.glassPlayerControlButtonsPatch -->
   <string name="morphe_glass_player_control_buttons_title">Arrière-plan des contrôles du lecteur en verre</string>
-  <string name="morphe_glass_player_control_buttons_summary">Affiche l\'arrière-plan des boutons de contrôle du lecteur, la durée de la vidéo, les actions rapides en plein écran et les boutons d\'ignorer de SponsorBlock avec un effet de verre dépoli. Nécessite Android 12 ou version ultérieure</string>
+  <string name="morphe_glass_player_control_buttons_summary">Affiche l\'arrière-plan des boutons de contrôle du lecteur, la durée de la vidéo, les actions rapides en plein écran et les boutons de saut de SponsorBlock avec un effet de verre dépoli. Nécessite Android 12 ou version ultérieure</string>
   <string name="morphe_glass_player_control_buttons_tint_title">Teinte des contrôles du lecteur en verre</string>
   <string name="morphe_glass_player_control_buttons_tint_entry_none">Aucune teinte</string>
   <string name="morphe_glass_player_control_buttons_tint_entry_blue">Bleu</string>

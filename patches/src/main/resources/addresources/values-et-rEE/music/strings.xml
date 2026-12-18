@@ -474,6 +474,8 @@ Kui peatad sujuva ülemineku muusikavideo vaatamiseks, võib video jääda musta
   <string name="morphe_music_miniplayer_glass_summary">Näitab ujuv minipleierit kui ümarat, poolläbipaistvat klaasikaarti</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Ühenda navigeerimisribaga</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Kuvab klaasminipleieri ja klaasnavigeerimisriba kui ühe klaaskaardi. Nõuab klaasnavigeerimisriba</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Kasuta tavalist minimängijat lüügitekstide ja kommentaaride puhul</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Kuva lüügitekstide, kommentaaride või playlistsheeti avamise korral klaaskaardi asemel standardne minimängija</string>
   <string name="morphe_music_miniplayer_glass_style_title">Klaasise minipleieri stiil</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Reguleerige klaasise minipleieri nurga raadiust, kaane paddingut, serva heledust ja läbipaistvust koos eelvaatega</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Kaane padding</string>

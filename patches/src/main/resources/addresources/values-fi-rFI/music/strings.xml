@@ -474,6 +474,8 @@ Crossfaden keskeyttäminen musiikkivideon katsomiseksi voi jättää jotkin vide
   <string name="morphe_music_miniplayer_glass_summary">Näyttää kelluvan minisoittimen pyöristettynä, läpinäkyvänä lasikorttina</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_title">Yhdistä navigointipalkkiin</string>
   <string name="morphe_music_miniplayer_glass_merge_navigation_bar_summary">Näyttää lasiminiplayerin ja lasinavigointipalkin yhtenä lasikorttina. Edellyttää lasinavigointipalkkia</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_title">Käytä normaalia minimisoitinta sanoituksissa ja kommenteissa</string>
+  <string name="morphe_music_miniplayer_glass_normal_in_panels_summary">Näyttää tavallisen minimisoittimen lasikortin sijasta, kun sanoitukset, kommentit tai jonolista on avattu</string>
   <string name="morphe_music_miniplayer_glass_style_title">Lasisen minisoittimen tyyli</string>
   <string name="morphe_music_miniplayer_glass_style_summary">Säädä lasisen minisoittimen kulmien pyöristystä, kansikuvan sisäreunusta, reunan kirkkautta ja läpinäkyvyyttä esikatselun avulla</string>
   <string name="morphe_music_miniplayer_glass_artwork_padding_title">Kansikuvan sisäreunustus</string>
