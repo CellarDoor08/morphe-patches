@@ -115,6 +115,7 @@ public class Settings extends BaseSettings {
     public static final BooleanSetting FORCE_SYSTEM_FONT = new BooleanSetting("morphe_force_system_font", FALSE, true);
     public static final BooleanSetting FULL_SCREEN_REPLY = new BooleanSetting("morphe_full_screen_reply", FALSE, true);
     public static final BooleanSetting FULL_WIDTH_FEED_MEDIA = new BooleanSetting("morphe_full_width_feed_media", FALSE, true);
+    public static final BooleanSetting FULL_WIDTH_FEED_MEDIA_ROUNDED_CORNERS = new BooleanSetting("morphe_full_width_feed_media_rounded_corners", FALSE, true, parent(FULL_WIDTH_FEED_MEDIA));
     public static final BooleanSetting HIDE_ANSWERS_PREVIEW = new BooleanSetting("morphe_hide_answers_preview", FALSE, true);
     public static final BooleanSetting HIDE_ASK_BUTTON = new BooleanSetting("morphe_hide_ask_button", FALSE, true);
     public static final BooleanSetting HIDE_COMMENT_AVATARS = new BooleanSetting("morphe_hide_comment_avatars", FALSE, true);

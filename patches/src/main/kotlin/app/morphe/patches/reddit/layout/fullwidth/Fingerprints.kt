@@ -12,8 +12,10 @@ import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.InstructionLocation.MatchFirst
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.instanceOf
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -462,4 +464,214 @@ internal object ApplyOriginalMediaShapeFingerprint : Fingerprint(
 internal object ApplyOriginalEmbedMediaShapeFingerprint : Fingerprint(
     definingClass = "Lapp/morphe/extension/reddit/patches/FullWidthFeedMediaPatch;",
     name = "applyOriginalEmbedMediaShape"
+)
+
+internal object IsRoundedCornersSupportedFingerprint : Fingerprint(
+    definingClass = "Lapp/morphe/extension/reddit/patches/FullWidthFeedMediaPatch;",
+    name = "isRoundedCornersSupported",
+    returnType = "Z",
+    parameters = listOf()
+)
+
+/**
+ * Entry point of the post image component (used in both the feed and post details).
+ * Applies 16dp horizontal padding when the props' 'applyInset' flag is true,
+ * separately from the helper that applies rounded corners. Verified on 2026.40.0.
+ */
+internal object PostImageComponentPaddingFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = {
+        listOf(
+            PostImagePropsToStringFingerprint.originalClassDef.type,
+            "L",
+            "L",
+            "I"
+        )
+    },
+    filters = listOf(
+        fieldAccess(
+            reference = { PostImagePropsToStringFingerprint.instructionMatches.last().fieldReference },
+            opcode = Opcode.IGET_BOOLEAN
+        ),
+        literal(16.0f, location = MatchAfterWithin(5))
+    )
+) {
+    const val APPLY_INSET_MATCH = 0
+}
+
+/**
+ * Feed image composable that offsets an overlay badge by 16dp on the start edge
+ * when the image is inset. Verified on 2026.40.0.
+ */
+internal object FeedImageOverlayPaddingFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("_self_image"),
+        literal(16.0f),
+        // Modifier.padding(start = 16.dp).
+        methodCall(
+            parameters = listOf("L", "F", "F", "F", "F", "I"),
+            returnType = "L",
+            location = MatchAfterWithin(12)
+        )
+    )
+) {
+    const val PADDING_MATCH = 1
+}
+
+/**
+ * Legacy feed image composable lambda. Subtracts 32dp from the available width
+ * when inset, and separately applies rounded corners. Verified on 2026.40.0.
+ */
+internal object LegacyFeedImageFingerprint : Fingerprint(
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;"),
+    filters = listOf(
+        literal(32.0f),
+        string("post_image"),
+        string("post_image_loading")
+    )
+) {
+    const val INSET_DP_MATCH = 0
+}
+
+/**
+ * Key method of the standard feed gallery section. Verified on 2026.40.0.
+ */
+private object GallerySectionKeyFingerprint : Fingerprint(
+    returnType = "Ljava/lang/String;",
+    parameters = listOf(),
+    filters = listOf(
+        string("gallery_section_", StringComparisonType.EQUALS)
+    )
+)
+
+/**
+ * Content of the standard feed gallery section. Subtracts the 32dp inset when
+ * computing gallery height under an explicit max aspect ratio. Verified on 2026.40.0.
+ */
+internal object FeedGallerySectionContentFingerprint : Fingerprint(
+    classFingerprint = GallerySectionKeyFingerprint,
+    returnType = "V",
+    parameters = listOf("L", "L", "I"),
+    filters = mediaInsetFilters()
+)
+
+/**
+ * Key method of the feed gallery section with a footer. Verified on 2026.40.0.
+ */
+private object GalleryWithFooterSectionKeyFingerprint : Fingerprint(
+    returnType = "Ljava/lang/String;",
+    parameters = listOf(),
+    filters = listOf(
+        string("gallery_with_footer_section_", StringComparisonType.EQUALS)
+    )
+)
+
+/**
+ * Content of the feed gallery section with a footer. Subtracts the 32dp inset when
+ * computing gallery height under an explicit max aspect ratio. Verified on 2026.40.0.
+ */
+internal object FeedGalleryWithFooterSectionContentFingerprint : Fingerprint(
+    classFingerprint = GalleryWithFooterSectionKeyFingerprint,
+    returnType = "V",
+    parameters = listOf("L", "L", "I"),
+    filters = mediaInsetFilters()
+)
+
+/**
+ * Feed gallery composable. When inset, applies a fixed inset width (and rounded corners
+ * for non-crosspost styles). Must be matched before [YouTubeVideoSectionContentFingerprint]
+ * replaces the shared rounded-corners modifier call. Verified on 2026.40.0.
+ */
+internal object FeedGalleryInsetFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("_image_gallery"),
+        // Crosspost style check that skips rounded corners while keeping the inset width.
+        instanceOf(type = { FeedPostStyleToStringFingerprint.classDef }),
+        // Modifier.width(insetWidth) for regular posts.
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("L", "F"),
+            returnType = "L",
+            location = MatchAfterWithin(6)
+        ),
+        // Shared rounded-corners-and-outline modifier.
+        methodCall(
+            reference = { YouTubeVideoSectionContentFingerprint.instructionMatches[2].methodReference },
+            location = MatchAfterWithin(4)
+        ),
+        // Modifier.width(insetWidth) for crossposts.
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("L", "F"),
+            returnType = "L",
+            location = MatchAfterWithin(6)
+        )
+    )
+) {
+    const val REGULAR_WIDTH_MATCH = 2
+    const val CROSSPOST_WIDTH_MATCH = 4
+}
+
+/**
+ * Feed video composable. Uses the inset flag to subtract 32dp, pick a fixed inset width
+ * instead of fillMaxWidth, and skip aspect-ratio sizing, before separately applying
+ * rounded corners. Must be matched before [FeedGalleryInsetFingerprint] is mutated.
+ * Verified on 2026.40.0.
+ */
+internal object FeedVideoInsetFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        literal(32.0f),
+        string("_media_video"),
+        // Modifier.width(insetWidth), followed by the fillMaxWidth(1f) branch.
+        methodCall(
+            reference = {
+                FeedGalleryInsetFingerprint
+                    .instructionMatches[FeedGalleryInsetFingerprint.REGULAR_WIDTH_MATCH]
+                    .methodReference
+            }
+        ),
+        literal(1.0f, location = MatchAfterWithin(6)),
+        // `if (!applyInset)` guard that allows aspect-ratio sizing when not inset.
+        opcode(Opcode.IF_NEZ, location = MatchAfterWithin(10))
+    )
+) {
+    const val INSET_DP_MATCH = 0
+    const val INSET_WIDTH_MATCH = 2
+    const val FULL_WIDTH_BRANCH_MATCH = 3
+    const val ASPECT_RATIO_GUARD_MATCH = 4
+}
+
+/**
+ * Modifier lambda of the post details gallery. Applies normal horizontal padding
+ * (when not in adaptive layout) followed by rounded corners and an outline.
+ * Verified on 2026.40.0.
+ */
+internal object PostDetailGalleryModifierFingerprint : Fingerprint(
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        fieldAccess(
+            definingClass = $$"Lcom/reddit/postdetail/PostDetailStyle$HorizontalPadding;",
+            name = "NORMAL"
+        ),
+        postDetailHorizontalPaddingFilter(),
+        // Modifier.padding(horizontal = ...).
+        methodCall(
+            parameters = listOf("L", "F", "F", "I"),
+            returnType = "L",
+            location = MatchAfterWithin(6)
+        ),
+        // Rounded corners and outline.
+        methodCall(
+            parameters = listOf("L"),
+            returnType = "L",
+            location = MatchAfterWithin(4)
+        )
+    )
 )

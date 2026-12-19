@@ -36,12 +36,48 @@ public final class FullWidthFeedMediaPatch {
     }
 
     /**
+     * @return If the app version supports keeping rounded corners on full width media.
+     */
+    @SuppressWarnings("SameReturnValue")
+    public static boolean isRoundedCornersSupported() {
+        return false;  // Modified during patching.
+    }
+
+    /**
+     * Injection point.
+     *
+     * @return If full width feed media is enabled.
+     */
+    public static boolean isFullWidthEnabled() {
+        return Settings.FULL_WIDTH_FEED_MEDIA.get();
+    }
+
+    /**
+     * @return If full width media should also strip rounded corners and their outline.
+     */
+    private static boolean shouldRemoveRoundedCorners() {
+        if (!Settings.FULL_WIDTH_FEED_MEDIA.get()) return false;
+        return !(isRoundedCornersSupported() && Settings.FULL_WIDTH_FEED_MEDIA_ROUNDED_CORNERS.get());
+    }
+
+    /**
      * Injection point.
      * <p>
-     * Feed post styles inset media with side padding and rounded corners when this is true.
+     * Whether media should keep its side padding and inset width.
      */
     public static boolean isMediaInsetEnabled(boolean original) {
         return original && !Settings.FULL_WIDTH_FEED_MEDIA.get();
+    }
+
+    /**
+     * Injection point.
+     * <p>
+     * Used on Reddit's combined inset-and-shape flags. On supported versions, side padding
+     * and inset width are stripped separately, so keeping this flag enabled preserves
+     * rounded corners only on media that was originally inset.
+     */
+    public static boolean isMediaShapeEnabled(boolean original) {
+        return original && !shouldRemoveRoundedCorners();
     }
 
     /**
@@ -68,7 +104,7 @@ public final class FullWidthFeedMediaPatch {
      * Clips media with rounded corners and an outline.
      */
     public static Object applyMediaShape(Object modifier) {
-        return Settings.FULL_WIDTH_FEED_MEDIA.get() ? modifier : applyOriginalMediaShape(modifier);
+        return shouldRemoveRoundedCorners() ? modifier : applyOriginalMediaShape(modifier);
     }
 
     /**
@@ -84,7 +120,7 @@ public final class FullWidthFeedMediaPatch {
      * Clips embedded media with rounded corners and an outline.
      */
     public static Object applyEmbedMediaShape(Object modifier, Object inspectorInfo, Object factory) {
-        return Settings.FULL_WIDTH_FEED_MEDIA.get()
+        return shouldRemoveRoundedCorners()
                 ? modifier
                 : applyOriginalEmbedMediaShape(modifier, inspectorInfo, factory);
     }

@@ -207,6 +207,8 @@ Second \"item\" text"</string>
     <!-- layout.fullwidth.fullWidthFeedMediaPatch -->
     <string name="morphe_full_width_feed_media_title">Full width feed media</string>
     <string name="morphe_full_width_feed_media_summary">Shows images and videos edge to edge in the feed and post details, without side padding and rounded corners</string>
+    <string name="morphe_full_width_feed_media_rounded_corners_title">Rounded corners</string>
+    <string name="morphe_full_width_feed_media_rounded_corners_summary">Keeps rounded corners and the thin outline on full width media</string>
 
     <!-- layout.collapsedheaders.collapsedHeadersPatch -->
     <string name="morphe_collapsed_page_headers_title">Collapsed page headers</string>
