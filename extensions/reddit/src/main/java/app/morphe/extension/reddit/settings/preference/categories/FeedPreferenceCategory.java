@@ -225,6 +225,10 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.FEED_CARDS
             ));
+            addIndentedPreference(group, new CustomDialogListPreference(
+                    context,
+                    Settings.FEED_CARDS_STYLE
+            ));
             addIndentedPreference(group, new SeekBarSettingPreference(
                     context,
                     Settings.FEED_CARDS_CORNER

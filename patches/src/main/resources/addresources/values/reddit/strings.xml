@@ -79,6 +79,10 @@ Second \"item\" text"</string>
     <string name="morphe_feed_cards_summary_on">Feed posts show as rounded cards with space around them</string>
     <string name="morphe_feed_cards_summary_off">Feed posts show as a flat list with divider lines</string>
     <string name="morphe_feed_cards_ai_hint">Turn feed posts into separate rounded cards instead of a flat list with divider lines</string>
+    <string name="morphe_feed_cards_style_title">Card style</string>
+    <string name="morphe_feed_cards_style_entry_default">Default</string>
+    <string name="morphe_feed_cards_style_entry_theme">Match theme</string>
+    <string name="morphe_feed_cards_style_entry_glass">Glass</string>
     <string name="morphe_feed_cards_corner_title">Corner roundness</string>
     <string name="morphe_feed_cards_corner_summary">How round the card corners are. 0 gives square cards</string>
     <string name="morphe_feed_cards_spacing_title">Card spacing</string>

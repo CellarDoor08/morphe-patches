@@ -16,9 +16,12 @@ import android.content.res.Resources;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
@@ -46,6 +49,7 @@ import app.morphe.extension.reddit.utils.ComposeUtils.ContentDrawScope;
 import app.morphe.extension.reddit.utils.ComposeUtils.Modifier;
 import app.morphe.extension.reddit.utils.ComposeUtils.MutableState;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.preference.SeekBarPreference;
 import app.morphe.extension.shared.ui.WindowTouchInterceptor;
 import kotlin.jvm.functions.Function1;
@@ -59,6 +63,24 @@ import kotlin.jvm.functions.Function1;
  */
 @SuppressWarnings("unused")
 public final class RoundedPostCardsPatch {
+
+    /**
+     * Visual style of each rounded post card.
+     */
+    public enum CardStyle {
+        /**
+         * Shifts the card color away from the feed background and adds a soft drop shadow.
+         */
+        DEFAULT,
+        /**
+         * Keeps the exact theme background with no shadow or border.
+         */
+        THEME,
+        /**
+         * Keeps the exact theme background and adds a subtle top sheen and diagonal glass rim.
+         */
+        GLASS
+    }
 
     /**
      * Compose Modifier. Interface added during patching.
@@ -116,6 +138,8 @@ public final class RoundedPostCardsPatch {
     }
 
     private static final boolean ENABLED = Settings.FEED_CARDS.get();
+    private static final CardStyle CARD_STYLE = ENABLED
+            ? Settings.FEED_CARDS_STYLE.get() : CardStyle.DEFAULT;
     private static final boolean STACKED = ENABLED && Settings.FEED_CARDS_STACKED.get();
     private static final int CORNER_DP = ENABLED
             ? SeekBarPreference.clampToRange(Settings.FEED_CARDS_CORNER) : 0;
@@ -220,6 +244,10 @@ public final class RoundedPostCardsPatch {
      */
     private static boolean isStackFeedList;
     private static boolean isDarkTheme;
+    private static boolean isPureBlackTheme;
+    private static boolean pureBlackUpdatePosted;
+    @Nullable
+    private static MutableState pureBlackState;
     private static float lastRootWidth;
     /**
      * Card in the stack that got the last touch down, if the touch can still be a tap.
@@ -285,6 +313,9 @@ public final class RoundedPostCardsPatch {
             }
 
             if (!STACKED || !isStackFeed) {
+                if (CARD_STYLE != CardStyle.DEFAULT) {
+                    return outer;
+                }
                 return ((CardModifier) outer).patch_graphicsLayer(CardElevationBlock.INSTANCE);
             }
 
@@ -341,7 +372,11 @@ public final class RoundedPostCardsPatch {
         int green = Color.green(argb);
         int blue = Color.blue(argb);
         final double luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0;
-        isDarkTheme = luminance <= DARK_LUMINANCE;
+        updateThemeFlags(argb, luminance);
+        if (CARD_STYLE != CardStyle.DEFAULT) {
+            return color;
+        }
+
         if (isDarkTheme) {
             red = Math.round(red + (255 - red) * DARK_CARD_LIFT);
             green = Math.round(green + (255 - green) * DARK_CARD_LIFT);
@@ -360,12 +395,20 @@ public final class RoundedPostCardsPatch {
      * @param modifier Modifier of the post unit with its background.
      */
     public static Object clipCard(Object modifier) {
-        if (!ENABLED || CORNER_DP == 0) {
+        if (!ENABLED) {
             return modifier;
         }
 
         try {
-            return ((Modifier) modifier).patch_clip(getShape());
+            Object result = modifier;
+            if (CARD_STYLE == CardStyle.GLASS) {
+                // Draw outside the clip so the rim stays crisp and sits above full width media.
+                result = ((Modifier) result).patch_drawWithContent(GlassCardDraw.INSTANCE);
+            }
+            if (CORNER_DP > 0) {
+                result = ((Modifier) result).patch_clip(getShape());
+            }
+            return result;
         } catch (Exception ex) {
             Logger.printException(() -> "clipCard failure", ex);
             return modifier;
@@ -403,18 +446,104 @@ public final class RoundedPostCardsPatch {
      * @param modifier Modifier of the LazyColumn of a feed.
      */
     public static Object getFeedListModifier(Object modifier) {
-        if (!isStackFeedList) {
+        if (!ENABLED) {
             return modifier;
         }
 
         try {
+            Object list = applyPureBlackFeedBackground(modifier);
+            if (!isStackFeedList) {
+                return list;
+            }
+
             final float screenHeightDp = Resources.getSystem().getDisplayMetrics().heightPixels / DENSITY;
-            Object list = ((CardModifier) modifier).patch_unboundedHeight(screenHeightDp + EXTRA_LIST_HEIGHT_DP);
+            list = ((CardModifier) list).patch_unboundedHeight(screenHeightDp + EXTRA_LIST_HEIGHT_DP);
             return ((CardModifier) list).patch_onGloballyPositioned(new FeedList());
         } catch (Exception ex) {
             Logger.printException(() -> "getFeedListModifier failure", ex);
             return modifier;
         }
+    }
+
+    /**
+     * Injection point.
+     *
+     * @param modifier Modifier of the staggered grid of a feed.
+     */
+    public static Object getFeedGridModifier(Object modifier) {
+        if (!ENABLED) {
+            return modifier;
+        }
+
+        try {
+            return applyPureBlackFeedBackground(modifier);
+        } catch (Exception ex) {
+            Logger.printException(() -> "getFeedGridModifier failure", ex);
+            return modifier;
+        }
+    }
+
+    private static Object applyPureBlackFeedBackground(Object modifier) {
+        if (CARD_STYLE == CardStyle.DEFAULT) {
+            return modifier;
+        }
+
+        getPureBlackState();
+        return ((Modifier) modifier).patch_drawWithContent(FeedBackgroundDraw.INSTANCE);
+    }
+
+    private static void updateThemeFlags(@ColorInt int argb, double luminance) {
+        isDarkTheme = luminance <= DARK_LUMINANCE;
+        if (CARD_STYLE == CardStyle.DEFAULT) {
+            return;
+        }
+
+        final boolean pureBlack = argb == Color.BLACK;
+        if (pureBlack == isPureBlackTheme) {
+            return;
+        }
+
+        isPureBlackTheme = pureBlack;
+        schedulePureBlackRedraw();
+    }
+
+    /**
+     * Updates {@link #pureBlackState} after the current composition or measure pass, so
+     * {@link FeedBackgroundDraw} redraws without mutating Compose state inside a snapshot.
+     */
+    private static void schedulePureBlackRedraw() {
+        if (pureBlackState == null || pureBlackUpdatePosted) {
+            return;
+        }
+
+        pureBlackUpdatePosted = true;
+        Utils.runOnMainThread(() -> {
+            pureBlackUpdatePosted = false;
+            try {
+                if (pureBlackState != null) {
+                    setFloat(pureBlackState, isPureBlackTheme ? 1f : 0f);
+                }
+            } catch (Exception ex) {
+                Logger.printException(() -> "schedulePureBlackRedraw failure", ex);
+            }
+        });
+    }
+
+    private static boolean isPureBlackBackgroundActive() {
+        MutableState state = getPureBlackState();
+        if (state != null) {
+            // Read the state even when unchanged so Compose redraws the feed if the theme switches.
+            getFloat(state);
+        }
+        return isPureBlackTheme;
+    }
+
+    @Nullable
+    private static MutableState getPureBlackState() {
+        if (pureBlackState == null) {
+            pureBlackState = (MutableState) ComposeUtils.newMutableState(isPureBlackTheme ? 1f : 0f);
+        }
+        return pureBlackState;
     }
 
     private static long toComposeColor(@ColorInt int color) {
@@ -446,6 +575,125 @@ public final class RoundedPostCardsPatch {
                 Logger.printException(() -> "CardElevationBlock failure", ex);
             }
             return null;
+        }
+    }
+
+    /**
+     * Paints a solid black background behind the feed when the active theme uses pure black
+     * posts, covering the dark grey canvas that otherwise shows in the gaps between cards.
+     */
+    private static final class FeedBackgroundDraw implements Function1<ContentDrawScope, Object> {
+        private static final FeedBackgroundDraw INSTANCE = new FeedBackgroundDraw();
+        private static final long COMPOSE_BLACK = toComposeColor(Color.BLACK);
+
+        @Override
+        public Object invoke(ContentDrawScope scope) {
+            try {
+                if (isPureBlackBackgroundActive()) {
+                    scope.patch_drawRoundRect(COMPOSE_BLACK, 0, scope.patch_getSize(), 0);
+                }
+            } catch (Exception ex) {
+                Logger.printException(() -> "FeedBackgroundDraw failure", ex);
+            }
+
+            scope.patch_drawContent();
+            return null;
+        }
+    }
+
+    /**
+     * Draws a subtle top sheen behind card content and a crisp diagonal rim above it,
+     * keeping the card fill dark and reusing unit-square shaders to avoid per-frame allocations.
+     */
+    private static final class GlassCardDraw implements Function1<ContentDrawScope, Object> {
+        private static final GlassCardDraw INSTANCE = new GlassCardDraw();
+
+        private static final float SHEEN_HEIGHT_DP = 56f;
+        private static final float RIM_WIDTH_DP = 1f;
+        private static final float[] RIM_STOPS = {0f, 0.5f, 1f};
+
+        private static final Shader DARK_SHEEN = new LinearGradient(
+                0f, 0f, 0f, 1f, 0x0CFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+        private static final Shader LIGHT_SHEEN = new LinearGradient(
+                0f, 0f, 0f, 1f, 0x14FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+        private static final Shader DARK_RIM = new LinearGradient(
+                0f, 0f, 1f, 1f,
+                new int[]{0x40FFFFFF, 0x14FFFFFF, 0x26FFFFFF},
+                RIM_STOPS,
+                Shader.TileMode.CLAMP);
+        private static final Shader LIGHT_RIM = new LinearGradient(
+                0f, 0f, 1f, 1f,
+                new int[]{0x2E000000, 0x14000000, 0x1F000000},
+                RIM_STOPS,
+                Shader.TileMode.CLAMP);
+
+        private static final Matrix SHADER_MATRIX = new Matrix();
+        private static final Paint SHEEN_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private static final Paint RIM_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        static {
+            RIM_PAINT.setStyle(Paint.Style.STROKE);
+        }
+
+        @Override
+        public Object invoke(ContentDrawScope scope) {
+            float width = 0f;
+            float height = 0f;
+            float density = 0f;
+            try {
+                final long size = scope.patch_getSize();
+                width = unpackFirst(size);
+                height = unpackSecond(size);
+                density = ComposeUtils.getDensity();
+                if (width > 0f && height > 0f && density > 0f) {
+                    drawTopSheen(scope, width, height, density);
+                }
+            } catch (Exception ex) {
+                Logger.printException(() -> "GlassCardDraw sheen failure", ex);
+            }
+
+            scope.patch_drawContent();
+
+            try {
+                if (width > 0f && height > 0f && density > 0f) {
+                    drawRim(scope, width, height, density);
+                }
+            } catch (Exception ex) {
+                Logger.printException(() -> "GlassCardDraw rim failure", ex);
+            }
+            return null;
+        }
+
+        private static void drawTopSheen(ContentDrawScope scope, float width, float height, float density) {
+            final float sheenHeight = Math.min(height, SHEEN_HEIGHT_DP * density);
+            final float radius = CORNER_DP * density;
+            Shader shader = isDarkTheme ? DARK_SHEEN : LIGHT_SHEEN;
+            applyScaledShader(SHEEN_PAINT, shader, width, sheenHeight);
+
+            Canvas canvas = scope.patch_getCanvas().patch_getNativeCanvas();
+            canvas.drawRoundRect(0f, 0f, width, height, radius, radius, SHEEN_PAINT);
+        }
+
+        private static void drawRim(ContentDrawScope scope, float width, float height, float density) {
+            final float strokeWidth = RIM_WIDTH_DP * density;
+            final float inset = strokeWidth / 2f;
+            if (width <= inset * 2f || height <= inset * 2f) {
+                return;
+            }
+
+            final float rimRadius = Math.max(0f, CORNER_DP * density - inset);
+            Shader shader = isDarkTheme ? DARK_RIM : LIGHT_RIM;
+            applyScaledShader(RIM_PAINT, shader, width, height);
+            RIM_PAINT.setStrokeWidth(strokeWidth);
+
+            Canvas canvas = scope.patch_getCanvas().patch_getNativeCanvas();
+            canvas.drawRoundRect(inset, inset, width - inset, height - inset, rimRadius, rimRadius, RIM_PAINT);
+        }
+
+        private static void applyScaledShader(Paint paint, Shader shader, float width, float height) {
+            SHADER_MATRIX.setScale(width, height);
+            shader.setLocalMatrix(SHADER_MATRIX);
+            paint.setShader(shader);
         }
     }
 
