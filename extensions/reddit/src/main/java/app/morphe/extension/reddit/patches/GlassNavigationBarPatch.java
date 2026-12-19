@@ -69,6 +69,12 @@ public final class GlassNavigationBarPatch {
         SOLID
     }
 
+    public enum GlassOrientation {
+        AUTO,
+        HORIZONTAL,
+        VERTICAL
+    }
+
     public enum GlassSearchButtonSide {
         END,
         START
@@ -416,6 +422,9 @@ public final class GlassNavigationBarPatch {
     private static final int POSITION_DP = GLASS_ENABLED
             ? SeekBarPreference.clampToRange(Settings.GLASS_NAVIGATION_BAR_POSITION)
             : 0;
+    private static final GlassOrientation ORIENTATION = GLASS_ENABLED && isOrientationSupported()
+            ? Settings.GLASS_NAVIGATION_BAR_ORIENTATION.get()
+            : GlassOrientation.AUTO;
     private static final boolean HIDE_LABELS = GLASS_ENABLED && !Settings.GLASS_NAVIGATION_BAR_SHOW_LABELS.get();
     private static final boolean SELECTED_LABEL_ONLY = GLASS_ENABLED && !HIDE_LABELS
             && Settings.GLASS_NAVIGATION_BAR_LABELS_SELECTED_ONLY.get();
@@ -552,6 +561,14 @@ public final class GlassNavigationBarPatch {
      */
     @SuppressWarnings("SameReturnValue")
     public static boolean isLabelBesideIconSupported() {
+        return false; // Modified during patching.
+    }
+
+    /**
+     * @return If the app version supports overriding the navigation bar orientation.
+     */
+    @SuppressWarnings("SameReturnValue")
+    public static boolean isOrientationSupported() {
         return false; // Modified during patching.
     }
 
@@ -1157,6 +1174,30 @@ public final class GlassNavigationBarPatch {
     /**
      * Injection point.
      *
+     * @param original Whether Reddit would normally show the side rail instead of the bottom bar.
+     * @return Whether to show the side rail after applying the orientation setting.
+     */
+    public static boolean shouldUseSideRail(boolean original) {
+        return switch (ORIENTATION) {
+            case AUTO -> original;
+            case HORIZONTAL -> false;
+            case VERTICAL -> true;
+        };
+    }
+
+    /**
+     * Injection point.
+     *
+     * @param original Whether Reddit's adaptive navigation feature flag is enabled.
+     * @return True when forcing the vertical side rail, so the server kill switch cannot hide it.
+     */
+    public static boolean isAdaptiveNavEnabled(boolean original) {
+        return ORIENTATION == GlassOrientation.VERTICAL || original;
+    }
+
+    /**
+     * Injection point.
+     *
      * @param modifier Modifier of the column with the buttons of the side rail.
      */
     public static Object getRailModifier(Modifier modifier) {
@@ -1205,7 +1246,7 @@ public final class GlassNavigationBarPatch {
     }
 
     static boolean isBarPillActive() {
-        return GLASS_ENABLED && !isRailShown && !isWideWindow();
+        return GLASS_ENABLED && !isRailShown && !isSideRailLayout();
     }
 
     private static boolean isLabelBesideIconActive() {
@@ -1288,6 +1329,14 @@ public final class GlassNavigationBarPatch {
                 GlassNavigationBarSearchButton.update();
             }
         }
+    }
+
+    /**
+     * @return If the side rail is expected instead of the bottom navigation bar,
+     *         accounting for the orientation setting.
+     */
+    static boolean isSideRailLayout() {
+        return shouldUseSideRail(isWideWindow());
     }
 
     /**
