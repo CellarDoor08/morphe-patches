@@ -175,6 +175,12 @@ public class NavigationBarPreferenceCategory extends ConditionalPreferenceCatego
         });
 
         addSection(context, glassPage, "morphe_glass_navigation_bar_category_size", size -> {
+            if (GlassNavigationBarPatch.isOrientationSupported()) {
+                size.addPreference(new CustomDialogListPreference(
+                        context,
+                        Settings.GLASS_NAVIGATION_BAR_ORIENTATION
+                ));
+            }
             size.addPreference(new SeekBarSettingPreference(
                     context,
                     Settings.GLASS_NAVIGATION_BAR_HEIGHT

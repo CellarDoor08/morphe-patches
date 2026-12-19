@@ -239,6 +239,10 @@ Second \"item\" text"</string>
     <string name="morphe_glass_navigation_bar_labels_selected_only_summary_off">All buttons show their labels</string>
     <string name="morphe_glass_navigation_bar_opacity_title">Opacity</string>
     <string name="morphe_glass_navigation_bar_opacity_summary">Lower values show more of the page behind the navigation bar</string>
+    <string name="morphe_glass_navigation_bar_orientation_title">Orientation</string>
+    <string name="morphe_glass_navigation_bar_orientation_entry_auto">Auto</string>
+    <string name="morphe_glass_navigation_bar_orientation_entry_horizontal">Horizontal (bottom)</string>
+    <string name="morphe_glass_navigation_bar_orientation_entry_vertical">Vertical (left)</string>
     <string name="morphe_glass_navigation_bar_position_title">Distance from bottom</string>
     <string name="morphe_glass_navigation_bar_position_summary">Lifts the navigation bar up from the bottom of the screen on phones</string>
     <string name="morphe_glass_navigation_bar_preset_title">Preset</string>

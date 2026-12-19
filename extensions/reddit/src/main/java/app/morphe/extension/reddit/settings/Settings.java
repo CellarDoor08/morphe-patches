@@ -27,6 +27,7 @@ import app.morphe.extension.reddit.patches.ContentTypeFilterPatch.ContentType;
 import app.morphe.extension.reddit.patches.FeedAutoScrollPatch.ScrollSpeed;
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.FrostedGlassAvailability;
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassColor;
+import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassOrientation;
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassSearchButtonSide;
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassStrength;
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassStyle;
@@ -245,6 +246,7 @@ public class Settings extends BaseSettings {
     public static final IntegerSetting GLASS_NAVIGATION_BAR_GRAIN = new IntegerSetting("morphe_glass_navigation_bar_grain", 0, true, parent(GLASS_NAVIGATION_BAR));
     public static final IntegerSetting GLASS_NAVIGATION_BAR_OPACITY = new IntegerSetting("morphe_glass_navigation_bar_opacity", 70, true, parent(GLASS_NAVIGATION_BAR));
     public static final BooleanSetting GLASS_NAVIGATION_BAR_ROUND_ENDS = new BooleanSetting("morphe_glass_navigation_bar_round_ends", TRUE, true, parent(GLASS_NAVIGATION_BAR));
+    public static final EnumSetting<GlassOrientation> GLASS_NAVIGATION_BAR_ORIENTATION = new EnumSetting<>("morphe_glass_navigation_bar_orientation", GlassOrientation.AUTO, true, parent(GLASS_NAVIGATION_BAR));
     public static final IntegerSetting GLASS_NAVIGATION_BAR_HEIGHT = new IntegerSetting("morphe_glass_navigation_bar_height", 100, true, parent(GLASS_NAVIGATION_BAR));
     public static final IntegerSetting GLASS_NAVIGATION_BAR_WIDTH = new IntegerSetting("morphe_glass_navigation_bar_width", 100, true, parent(GLASS_NAVIGATION_BAR));
     public static final IntegerSetting GLASS_NAVIGATION_BAR_POSITION = new IntegerSetting("morphe_glass_navigation_bar_position", 0, true, parent(GLASS_NAVIGATION_BAR));

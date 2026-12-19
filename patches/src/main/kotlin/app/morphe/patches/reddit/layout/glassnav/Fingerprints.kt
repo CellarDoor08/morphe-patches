@@ -782,3 +782,129 @@ internal object IsLabelBesideIconSupportedFingerprint : Fingerprint(
     returnType = "Z",
     parameters = listOf()
 )
+
+internal object IsOrientationSupportedFingerprint : Fingerprint(
+    definingClass = "Lapp/morphe/extension/reddit/patches/GlassNavigationBarPatch;",
+    name = "isOrientationSupported",
+    returnType = "Z",
+    parameters = listOf()
+)
+
+/**
+ * Adaptive navigation container of [BOTTOM_NAV_SCREEN_CLASS] that switches between the
+ * bottom navigation bar and the side rail. Verified on 2026.40.0.
+ */
+internal object AdaptiveNavLayoutFingerprint : Fingerprint(
+    definingClass = BOTTOM_NAV_SCREEN_CLASS,
+    returnType = "V",
+    parameters = listOf("Z", "L", "Z", "L", "L", "L", "L", "I"),
+    filters = listOf(
+        // Shared composable check returning whether the side rail should be shown.
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("L"),
+            returnType = "Z"
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        methodCall(
+            definingClass = "Ljava/lang/Boolean;",
+            name = "valueOf",
+            parameters = listOf("Z"),
+            returnType = "Ljava/lang/Boolean;",
+            location = MatchAfterWithin(3)
+        )
+    )
+)
+
+/**
+ * Inbox screen setup that reads the adaptive navigation flag and hides its top-bar
+ * menu buttons when the window is wide enough for the side rail. Verified on 2026.40.0.
+ */
+internal object InboxAdaptiveNavFingerprint : Fingerprint(
+    definingClass = "Lcom/reddit/notification/impl/ui/pager/InboxTabPagerScreen;",
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;"),
+    filters = listOf(
+        string("adaptiveLayoutsFeatures"),
+        // Adaptive navigation feature flag (enabled when not killed server-side).
+        methodCall(
+            parameters = listOf(),
+            returnType = "Z",
+            location = MatchAfterWithin(8)
+        ),
+        methodCall(definingClass = "Landroid/graphics/Rect;", name = "width"),
+        methodCall(
+            definingClass = "Landroid/graphics/Rect;",
+            name = "height",
+            location = MatchAfterWithin(10)
+        ),
+        // Window-size-class check for medium-or-wider screens (600dp+).
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("L"),
+            returnType = "Z",
+            location = MatchAfterWithin(10)
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+    )
+) {
+    const val ADAPTIVE_NAV_FLAG_MATCH = 1
+    const val WIDE_WINDOW_CHECK_MATCH = 4
+    const val WIDE_WINDOW_RESULT_MATCH = 5
+}
+
+/**
+ * Matches a call to Reddit's shared 600dp+ window-size-class helper.
+ * Referenced instead of hooked directly so unrelated tablet layouts stay untouched.
+ */
+private fun wideWindowCheckCall(location: MatchAfterWithin? = null) =
+    if (location != null) {
+        methodCall(reference = ::wideWindowCheckMethod, location = location)
+    } else {
+        methodCall(reference = ::wideWindowCheckMethod)
+    }
+
+private fun wideWindowCheckMethod() =
+    InboxAdaptiveNavFingerprint
+        .instructionMatches[InboxAdaptiveNavFingerprint.WIDE_WINDOW_CHECK_MATCH]
+        .methodReference
+
+/**
+ * Per-screen wrapper inside the navigation stack that reserves 96dp on the start edge
+ * for the side rail, or bottom padding for the bottom navigation bar. Verified on 2026.40.0.
+ */
+internal object NavScreenPaddingFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L", "L", "L", "I"),
+    filters = listOf(
+        wideWindowCheckCall(),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        string("bottomNavAccessibilityFeatures"),
+        literal(96f)
+    )
+) {
+    const val WIDE_WINDOW_RESULT_MATCH = 1
+}
+
+/**
+ * Screen-style callback that adjusts system bar styling when a screen is shown
+ * alongside the side rail. Verified on 2026.40.0.
+ */
+internal object SideNavSystemBarStyleFingerprint : Fingerprint(
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/Rect;", name = "width"),
+        methodCall(
+            definingClass = "Landroid/graphics/Rect;",
+            name = "height",
+            location = MatchAfterWithin(10)
+        ),
+        wideWindowCheckCall(location = MatchAfterWithin(10)),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        checkCast("Lcom/reddit/screen/BaseScreen;", location = MatchAfterWithin(5))
+    )
+) {
+    const val WIDE_WINDOW_RESULT_MATCH = 3
+}

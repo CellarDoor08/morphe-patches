@@ -19,6 +19,7 @@ import app.morphe.patcher.util.addPatchInterface
 import app.morphe.patcher.util.cloneParameters
 import app.morphe.patcher.util.numberOfParameterRegistersLogical
 import app.morphe.patcher.util.proxy.mutableTypes.MutableField.Companion.toMutable
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.returnEarly
 import app.morphe.patches.reddit.layout.autoscroll.ScreenAttachFingerprint
@@ -32,12 +33,16 @@ import app.morphe.patches.reddit.misc.feed.feedHookPatch
 import app.morphe.patches.reddit.misc.feed.listFeedStateType
 import app.morphe.patches.reddit.misc.settings.settingsPatch
 import app.morphe.patches.reddit.misc.version.is_2026_24_0_or_greater
+import app.morphe.patches.reddit.misc.version.is_2026_40_0_or_greater
+import app.morphe.patches.reddit.misc.version.is_2026_41_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_45_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_47_0_or_greater
 import app.morphe.patches.reddit.misc.version.versionCheckPatch
 import app.morphe.patches.reddit.shared.Constants.COMPATIBILITY_REDDIT
+import app.morphe.util.findInstructionIndicesReversedOrThrow
 import app.morphe.util.setExtensionIsPatchIncluded
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -130,6 +135,15 @@ val glassNavigationBarPatch = patch(
                         "$EXTENSION_CLASS->getRailBackground($NEUTRAL_COLORS_INTERFACE)J"
                 )
             }
+        }
+
+        // endregion
+
+        // region Orientation.
+
+        // Only verified against Reddit 2026.40.0 for now; leave other versions untouched.
+        if (is_2026_40_0_or_greater && !is_2026_41_0_or_greater) {
+            hookNavigationOrientation()
         }
 
         // endregion
@@ -809,4 +823,90 @@ val glassNavigationBarPatch = patch(
 
         setExtensionIsPatchIncluded(EXTENSION_CLASS)
     }
+}
+
+/**
+ * Hooks Reddit's adaptive navigation checks so the user can force either the bottom bar
+ * or the left-side rail while leaving unrelated tablet width checks untouched.
+ */
+private fun hookNavigationOrientation() {
+    hookSharedSideRailCheck()
+    hookAdaptiveNavFlag()
+    hookCompanionSideRailChecks()
+    IsOrientationSupportedFingerprint.method.returnEarly(true)
+}
+
+/**
+ * Overrides Reddit's shared "use side rail" composable check.
+ * Covers the navigation container, top-bar menu button, feed background color,
+ * Home top-bar spacing, and the see-through status bar patch.
+ */
+private fun hookSharedSideRailCheck() {
+    AdaptiveNavLayoutFingerprint.instructionMatches.first()
+        .getMethodCalled()
+        .overrideBooleanReturn("shouldUseSideRail")
+}
+
+/**
+ * Keeps Reddit's adaptive navigation feature flag enabled when forcing the vertical side rail,
+ * so the server-side kill switch cannot prevent the rail from appearing.
+ */
+private fun hookAdaptiveNavFlag() {
+    InboxAdaptiveNavFingerprint.instructionMatches[InboxAdaptiveNavFingerprint.ADAPTIVE_NAV_FLAG_MATCH]
+        .getMethodCalled()
+        .overrideBooleanReturn("isAdaptiveNavEnabled")
+}
+
+/**
+ * Overrides the few navigation sites that call the 600dp+ window-size helper directly
+ * instead of going through the shared side-rail check.
+ */
+private fun hookCompanionSideRailChecks() {
+    // Match the fingerprints that reference InboxAdaptiveNavFingerprint before mutating its method.
+    NavScreenPaddingFingerprint.method.overrideBooleanResult(
+        moveResultIndex = NavScreenPaddingFingerprint
+            .instructionMatches[NavScreenPaddingFingerprint.WIDE_WINDOW_RESULT_MATCH].index,
+        hookMethodName = "shouldUseSideRail"
+    )
+    SideNavSystemBarStyleFingerprint.method.overrideBooleanResult(
+        moveResultIndex = SideNavSystemBarStyleFingerprint
+            .instructionMatches[SideNavSystemBarStyleFingerprint.WIDE_WINDOW_RESULT_MATCH].index,
+        hookMethodName = "shouldUseSideRail"
+    )
+    InboxAdaptiveNavFingerprint.method.overrideBooleanResult(
+        moveResultIndex = InboxAdaptiveNavFingerprint
+            .instructionMatches[InboxAdaptiveNavFingerprint.WIDE_WINDOW_RESULT_MATCH].index,
+        hookMethodName = "shouldUseSideRail"
+    )
+}
+
+/**
+ * Passes every boolean return value of this method through [hookMethodName] on the extension class.
+ */
+private fun MutableMethod.overrideBooleanReturn(hookMethodName: String) {
+    findInstructionIndicesReversedOrThrow(Opcode.RETURN).forEach { returnIndex ->
+        val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
+        addInstructionsAtControlFlowLabel(
+            returnIndex,
+            """
+                invoke-static { v$register }, $EXTENSION_CLASS->$hookMethodName(Z)Z
+                move-result v$register
+            """
+        )
+    }
+}
+
+/**
+ * Passes the boolean stored by the `move-result` at [moveResultIndex] through [hookMethodName]
+ * on the extension class.
+ */
+private fun MutableMethod.overrideBooleanResult(moveResultIndex: Int, hookMethodName: String) {
+    val register = getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
+    addInstructions(
+        moveResultIndex + 1,
+        """
+            invoke-static { v$register }, $EXTENSION_CLASS->$hookMethodName(Z)Z
+            move-result v$register
+        """
+    )
 }

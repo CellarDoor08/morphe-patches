@@ -218,6 +218,16 @@
         <item>LIGHT</item>
         <item>DARK</item>
     </string-array>
+    <string-array name="morphe_glass_navigation_bar_orientation_entries">
+        <item>@string/morphe_glass_navigation_bar_orientation_entry_auto</item>
+        <item>@string/morphe_glass_navigation_bar_orientation_entry_horizontal</item>
+        <item>@string/morphe_glass_navigation_bar_orientation_entry_vertical</item>
+    </string-array>
+    <string-array name="morphe_glass_navigation_bar_orientation_entry_values" translatable="false">
+        <item>AUTO</item>
+        <item>HORIZONTAL</item>
+        <item>VERTICAL</item>
+    </string-array>
     <string-array name="morphe_glass_navigation_bar_search_side_entries">
         <item>@string/morphe_glass_navigation_bar_search_side_entry_right</item>
         <item>@string/morphe_glass_navigation_bar_search_side_entry_left</item>
