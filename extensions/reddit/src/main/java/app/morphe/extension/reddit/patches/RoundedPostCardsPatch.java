@@ -113,6 +113,34 @@ public final class RoundedPostCardsPatch {
     }
 
     /**
+     * How the ambient glow picks its color from each post.
+     */
+    public enum AmbientColorMode {
+        /**
+         * One consistent dominant color around the whole card.
+         */
+        SINGLE,
+        /**
+         * Copies each side's own colors from the post (HushGram style).
+         */
+        EDGE
+    }
+
+    /**
+     * Which visible cards receive the ambient glow.
+     */
+    public enum AmbientTarget {
+        /**
+         * Only the card closest to the center of the feed glows.
+         */
+        CENTER,
+        /**
+         * Every visible card in the feed glows.
+         */
+        ALL
+    }
+
+    /**
      * How far the ambient glow reaches outward, in dp.
      */
     public enum AmbientSpread {

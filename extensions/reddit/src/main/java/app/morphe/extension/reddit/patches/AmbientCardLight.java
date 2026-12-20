@@ -4,7 +4,7 @@
  *
  * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
  *
- * Sampling, edge-ring blur, fade, and 9-patch glow algorithm adapted from HushGram
+ * Sampling, edge-blur, and fade algorithm adapted from HushGram
  * (https://github.com/SysAdminDoc/HushGram, AmbientLight.java and ReelBlurBars.java, GPL-3.0).
  */
 
@@ -16,10 +16,20 @@ import static app.morphe.extension.reddit.utils.ComposeUtils.unpackSecond;
 import android.app.Activity;
 import android.app.Application;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.ComposeShader;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -40,13 +50,17 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientArea;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientColorMode;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientSpeed;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientTarget;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.CardModifier;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.LayoutCoordinates;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.StackedCard;
@@ -64,11 +78,12 @@ import kotlin.jvm.functions.Function1;
  * Draws a soft, fading ambient glow around rounded feed post cards, and optionally inside
  * each card behind its header and action bar.
  * <p>
- * Each visible card is sampled into a tiny 16x16 bitmap (from its primary photo, video,
- * gallery, or thumbnail when present, or from the card itself for text-only posts). Its edge
- * colors are stretched into an 8-cell border, box-blurred, and faded smoothly as colors
- * change. Still posts back off their polling interval to save battery; videos keep polling at
- * the chosen speed.
+ * Each lit card is sampled into a tiny 16x16 bitmap (from its primary photo, video, gallery,
+ * or thumbnail when present, or from the card itself for text-only posts). The glow can use
+ * either one dominant color across the whole card or each edge's own blurred colors, and falls
+ * back to a soft light gray for text-only or mostly-black cards. Corners are drawn with
+ * radial and linear gradients matching the exact rounded-rectangle radius, and the glow can
+ * follow either only the middle card in the feed or every visible card.
  * <p>
  * All methods run on the main thread. Function1 implementations are explicit classes created
  * lazily, never lambdas and never during class initialization.
@@ -78,17 +93,15 @@ final class AmbientCardLight {
     // region Constants.
 
     /**
-     * Maximum number of visible cards sampled per tick (covers multi-column unfolded feeds).
+     * Maximum number of visible cards sampled per tick when all visible cards are lit.
      */
     private static final int MAX_LIGHTS = 8;
 
     /**
-     * Each sampled copy is SAMPLE pixels square; the glow bitmap adds RING cells on every side.
+     * Each sampled copy (and blurred edge-color bitmap) is SAMPLE pixels square.
      */
     private static final int SAMPLE = 16;
-    private static final int RING = 8;
-    private static final int SIDE = SAMPLE + 2 * RING;
-    private static final int[] NINE_PATCH_CELLS = {0, RING, RING + SAMPLE, SIDE};
+    private static final int SAMPLE_COUNT = SAMPLE * SAMPLE;
 
     /**
      * Per-channel threshold below which a pixel counts as a black letterbox bar.
@@ -104,10 +117,17 @@ final class AmbientCardLight {
      * Consecutive unchanged samples before a still card starts doubling its rest interval.
      */
     private static final int STEADY_SAMPLES = 3;
+    private static final int MAX_FAILED_COPIES_BEFORE_FALLBACK = 3;
     private static final long LONGEST_REST_MS = 4000L;
+    private static final long UNLIT_MAX_REST_MS = 1000L;
     private static final long FADE_FRAME_MS = 16L;
     private static final long INITIAL_SAMPLE_DELAY_MS = 40L;
-    private static final long UNLIT_MAX_REST_MS = 1000L;
+
+    private static final int MIN_FOCUS_FADE_MS = 120;
+    private static final int MAX_FOCUS_FADE_MS = 500;
+    private static final float FOCUS_FADE_SCALE = 0.6f;
+    private static final float FOCUS_HYSTERESIS_DP = 24f;
+    private static final float HORIZONTAL_TIE_WEIGHT = 0.25f;
 
     private static final int MIN_SAMPLE_PX = 16;
     private static final float MIN_MEDIA_DP = 40f;
@@ -120,20 +140,41 @@ final class AmbientCardLight {
 
     /**
      * Relative alpha multipliers applied on top of the user's Glow intensity setting.
-     * Inner media glow stays slightly softer so white titles and icons remain easy to read.
-     * Text-only cards stay subtle so AMOLED gaps do not turn into a flat grey band.
+     * Inner glow stays softer so titles and icons remain easy to read.
      */
     private static final float INNER_MEDIA_ALPHA_SCALE = 0.75f;
-    private static final float TEXT_OUTER_ALPHA_SCALE = 0.55f;
-    private static final float TEXT_INNER_ALPHA_SCALE = 0.28f;
+    private static final float FALLBACK_OUTER_ALPHA_SCALE = 0.85f;
+    private static final float TEXT_INNER_ALPHA_SCALE = 0.45f;
     private static final float TEXT_INNER_MAX_DP = 36f;
     private static final float MEDIA_CORNER_DP = 16f;
 
     /**
-     * Gentle luminance floor for text-only cards in dark mode, lifted equally across RGB so
-     * any color tint from a subreddit icon or flair is preserved.
+     * Default soft gray glow when a card is text-only, mostly black, or cannot be sampled.
      */
-    private static final int TEXT_CARD_MIN_LUMA = 80;
+    private static final int FALLBACK_GRAY_DARK_THEME = 0x00B0B0B6;
+    private static final int FALLBACK_GRAY_LIGHT_THEME = 0x008E8E93;
+    private static final int FALLBACK_GRAY_LUMA = 176;
+
+    /**
+     * Dominant-color and mostly-black detection thresholds.
+     */
+    private static final int HUE_BUCKETS = 12;
+    private static final int MIN_VISIBLE_VALUE = 36;
+    private static final int MIN_COLORFUL_CHROMA = 28;
+    private static final float MIN_COLORFUL_SATURATION = 0.18f;
+    private static final float MIN_COLORFUL_FRACTION_MEDIA = 0.04f;
+    private static final float MIN_COLORFUL_FRACTION_TEXT = 0.12f;
+    private static final int MIN_VIVID_VALUE = 128;
+    private static final int MIN_NEUTRAL_VALUE = 150;
+    private static final int MOSTLY_BLACK_AVG_VALUE = 55;
+
+    /**
+     * Gradient falloff sampling resolution and shader cache limits.
+     */
+    private static final int FALLOFF_STEPS = 10;
+    private static final int RATIO_SCALE = 1000;
+    private static final int MAX_RATIO_KEY = 990;
+    private static final int MAX_CACHED_GRADIENTS = 8;
 
     private static final int TICK_MASK = 0x3FFFFFFF;
 
@@ -157,23 +198,36 @@ final class AmbientCardLight {
     private static final Map<LayoutCoordinates, CardLight> cards = new IdentityHashMap<>();
     private static final Map<LayoutCoordinates, FeedStage> stages = new IdentityHashMap<>();
 
-    private static final Paint GLOW_PAINT = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private static final Rect SRC_RECT = new Rect();
-    private static final RectF DST_RECT = new RectF();
+    /**
+     * Intentionally omits ANTI_ALIAS_FLAG so adjacent corner and edge drawRect tiles share
+     * fractional boundaries with zero hairline seam. The rounded arc itself comes from the
+     * radial gradient shader, which is smooth per pixel.
+     */
+    private static final Paint GLOW_PAINT = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private static final Matrix GRAD_MATRIX = new Matrix();
+    private static final Matrix COLOR_MATRIX = new Matrix();
+
+    private static final LinearGradient VERTICAL_EDGE_GRADIENT = buildUnitEdgeGradient(false);
+    private static final LinearGradient HORIZONTAL_EDGE_GRADIENT = buildUnitEdgeGradient(true);
+    private static final Map<Integer, RadialGradient> outerCornerGradients = new HashMap<>(4);
+    private static final Map<Integer, RadialGradient> innerCornerGradients = new HashMap<>(4);
+    private static int cachedTintRgb = -1;
+    @Nullable
+    private static ColorFilter cachedTintFilter;
+
     private static final RectF SCRATCH_CARD_RECT = new RectF();
     private static final RectF SCRATCH_MEDIA_RECT = new RectF();
+    private static final RectF SCRATCH_FOCUS_RECT = new RectF();
     private static final Rect SCRATCH_WINDOW_RECT = new Rect();
     private static final Rect SCRATCH_STAGE_RECT = new Rect();
     private static final Rect SCRATCH_OTHER_STAGE_RECT = new Rect();
     private static final Rect SCRATCH_VIEW_RECT = new Rect();
     private static final int[] SCRATCH_LOCATION = new int[2];
-    private static final float[] PATCH_X = new float[4];
-    private static final float[] PATCH_Y = new float[4];
-    private static final int[] RING_ALPHA = buildRingAlphaTable();
 
     private static final Runnable SAMPLE_TICK = AmbientCardLight::runSampleTick;
     private static final Runnable FADE_TICK = AmbientCardLight::runFadeTick;
     private static final Runnable PRUNE_TICK = AmbientCardLight::runPruneTick;
+    private static final Runnable FOCUS_TICK = AmbientCardLight::runFocusTick;
     private static final Runnable POSTED_DRAW_BUMP = AmbientCardLight::runPostedDrawBump;
 
     @Nullable
@@ -185,6 +239,7 @@ final class AmbientCardLight {
     private static long nextSampleAtMs;
     private static boolean fadeScheduled;
     private static boolean pruneScheduled;
+    private static boolean focusScheduled;
     private static boolean drawBumpPosted;
 
     @Nullable
@@ -208,10 +263,7 @@ final class AmbientCardLight {
         mainActivityRef = new WeakReference<>(activity);
         isMainResumed = true;
         scrollDirtyThisFrame = false;
-        // Redraw right away so changes made in settings apply without restarting.
-        postDrawBump();
-        wakeSampler(INITIAL_SAMPLE_DELAY_MS);
-        scheduleFadeIfNeeded();
+        refreshForSettings();
     }
 
     /**
@@ -258,7 +310,7 @@ final class AmbientCardLight {
 
     // endregion
 
-    // region Lifecycle and scheduling.
+    // region Lifecycle, settings refresh, and scheduling.
 
     private static void registerLifecycleIfNeeded(Activity activity) {
         if (lifecycleRegistered) {
@@ -270,6 +322,28 @@ final class AmbientCardLight {
         }
         lifecycleRegistered = true;
         application.registerActivityLifecycleCallbacks(new LifecycleTracker());
+    }
+
+    /**
+     * Applies any ambient sub-setting changes (color mode, lit cards, area, intensity, spread,
+     * speed) immediately upon returning to the feed without requiring a restart.
+     */
+    private static void refreshForSettings() {
+        final long now = SystemClock.uptimeMillis();
+        AmbientColorMode mode = Settings.FEED_CARDS_AMBIENT_COLOR_MODE.get();
+        for (CardLight light : cards.values()) {
+            if (light.lastColorMode != mode) {
+                if (light.seen != null) {
+                    applySample(light, light.seen, light.lastSampleWasMedia, mode, now);
+                } else if (light.hasColor) {
+                    applyFallback(light, mode, now);
+                }
+            }
+        }
+        updateAllStagesFocus(now);
+        postDrawBump();
+        wakeSampler(INITIAL_SAMPLE_DELAY_MS);
+        scheduleFadeIfNeeded();
     }
 
     private static void onMainActivityPaused(Activity activity) {
@@ -289,6 +363,10 @@ final class AmbientCardLight {
         stopTimers();
         cards.clear();
         stages.clear();
+        outerCornerGradients.clear();
+        innerCornerGradients.clear();
+        cachedTintRgb = -1;
+        cachedTintFilter = null;
     }
 
     @Nullable
@@ -300,9 +378,11 @@ final class AmbientCardLight {
         MAIN_HANDLER.removeCallbacks(SAMPLE_TICK);
         MAIN_HANDLER.removeCallbacks(FADE_TICK);
         MAIN_HANDLER.removeCallbacks(PRUNE_TICK);
+        MAIN_HANDLER.removeCallbacks(FOCUS_TICK);
         sampleScheduled = false;
         fadeScheduled = false;
         pruneScheduled = false;
+        focusScheduled = false;
     }
 
     private static void wakeSampler(long delayMs) {
@@ -331,7 +411,7 @@ final class AmbientCardLight {
 
     private static boolean hasFadingCard() {
         for (CardLight light : cards.values()) {
-            if (light.fading) {
+            if (light.colorFading || light.focusFading) {
                 return true;
             }
         }
@@ -344,6 +424,14 @@ final class AmbientCardLight {
         }
         pruneScheduled = true;
         MAIN_HANDLER.post(PRUNE_TICK);
+    }
+
+    private static void scheduleFocusUpdate() {
+        if (focusScheduled || !isMainResumed) {
+            return;
+        }
+        focusScheduled = true;
+        MAIN_HANDLER.post(FOCUS_TICK);
     }
 
     private static void ensureStates() {
@@ -412,6 +500,21 @@ final class AmbientCardLight {
         }
     }
 
+    private static void runFocusTick() {
+        focusScheduled = false;
+        if (!isMainResumed) {
+            return;
+        }
+        try {
+            if (updateAllStagesFocus(SystemClock.uptimeMillis())) {
+                scheduleFadeIfNeeded();
+                postDrawBump();
+            }
+        } catch (Exception ex) {
+            Logger.printException(() -> "AmbientCardLight focus tick failure", ex);
+        }
+    }
+
     private static void runFadeTick() {
         fadeScheduled = false;
         if (!isMainResumed) {
@@ -422,11 +525,14 @@ final class AmbientCardLight {
             boolean anyUpdated = false;
             boolean stillFading = false;
             for (CardLight light : cards.values()) {
-                if (!light.fading) {
-                    continue;
+                if (light.colorFading) {
+                    anyUpdated = true;
+                    stillFading |= light.blendColor(now);
                 }
-                anyUpdated = true;
-                stillFading |= light.blend(now);
+                if (light.focusFading) {
+                    anyUpdated = true;
+                    stillFading |= light.blendFocus(now);
+                }
             }
             if (anyUpdated) {
                 bumpDrawTick();
@@ -447,7 +553,12 @@ final class AmbientCardLight {
     private static void runPruneTick() {
         pruneScheduled = false;
         try {
-            if (pruneStaleEntries()) {
+            final boolean removedLit = pruneStaleEntries();
+            final boolean focusChanged = updateAllStagesFocus(SystemClock.uptimeMillis());
+            if (focusChanged) {
+                scheduleFadeIfNeeded();
+            }
+            if (removedLit || focusChanged) {
                 markScrollDirty();
             }
         } catch (Exception ex) {
@@ -462,6 +573,7 @@ final class AmbientCardLight {
         while (stageIterator.hasNext()) {
             FeedStage stage = stageIterator.next();
             if (!stage.coordinates.patch_isAttached()) {
+                stage.focusedCard = null;
                 stageIterator.remove();
             }
         }
@@ -470,8 +582,11 @@ final class AmbientCardLight {
         while (cardIterator.hasNext()) {
             CardLight light = cardIterator.next();
             if (!light.coordinates.patch_isAttached() || isDeactivatedInStage(light)) {
-                if (light.face != null) {
+                if (light.hasColor && light.focusAlpha > 0f) {
                     removedLitCard = true;
+                }
+                if (light.stage != null && light.stage.focusedCard == light) {
+                    light.stage.focusedCard = null;
                 }
                 cardIterator.remove();
                 continue;
@@ -498,6 +613,157 @@ final class AmbientCardLight {
 
     // endregion
 
+    // region Middle-card focus selection.
+
+    private static int getFocusFadeMillis() {
+        final int scaled = Math.round(Settings.FEED_CARDS_AMBIENT_SPEED.get().fadeMillis * FOCUS_FADE_SCALE);
+        return clamp(scaled, MIN_FOCUS_FADE_MS, MAX_FOCUS_FADE_MS);
+    }
+
+    private static boolean updateAllStagesFocus(long now) {
+        if (cards.isEmpty()) {
+            return false;
+        }
+        final boolean centerOnly = Settings.FEED_CARDS_AMBIENT_TARGET.get() == AmbientTarget.CENTER;
+        final int fadeMs = getFocusFadeMillis();
+        boolean changed = false;
+
+        if (!centerOnly) {
+            for (FeedStage stage : stages.values()) {
+                stage.focusedCard = null;
+            }
+            for (CardLight light : cards.values()) {
+                changed |= light.setFocusTarget(1f, now, fadeMs);
+            }
+            return changed;
+        }
+
+        for (FeedStage stage : stages.values()) {
+            if (!stage.coordinates.patch_isAttached()) {
+                continue;
+            }
+            changed |= updateStageFocus(stage, now, fadeMs);
+        }
+        return changed;
+    }
+
+    private static boolean updateStageFocus(FeedStage stage, long now, int fadeMs) {
+        CardLight chosen = pickCenterCard(stage);
+        final boolean newlyFocused = chosen != null && chosen != stage.focusedCard;
+        stage.focusedCard = chosen;
+
+        boolean changed = false;
+        for (CardLight light : cards.values()) {
+            if (light.stage != stage) {
+                continue;
+            }
+            final float target = light == chosen ? 1f : 0f;
+            changed |= light.setFocusTarget(target, now, fadeMs);
+        }
+
+        if (newlyFocused) {
+            chosen.stir();
+            wakeSampler(INITIAL_SAMPLE_DELAY_MS);
+        }
+        return changed;
+    }
+
+    /**
+     * Picks the visible card in {@code stage} closest to the middle of the feed. A card that
+     * spans the vertical center line always beats one that does not (so tall posts stay lit),
+     * midpoint distance breaks ties (such as multi-column grids), and hysteresis prevents
+     * flickering when paused right on the gap between two cards.
+     */
+    @Nullable
+    private static CardLight pickCenterCard(FeedStage stage) {
+        final long size = stage.coordinates.patch_getSize();
+        final float feedWidth = unpackWidth(size);
+        final float feedHeight = unpackHeight(size);
+        if (feedWidth <= 0f || feedHeight <= 0f) {
+            return null;
+        }
+
+        final float centerX = feedWidth * 0.5f;
+        final float centerY = feedHeight * 0.5f;
+        final float hysteresisPx = FOCUS_HYSTERESIS_DP * ComposeUtils.getDensity();
+
+        CardLight current = stage.focusedCard;
+        boolean currentValid = false;
+        float currentGap = Float.MAX_VALUE;
+        float currentTie = Float.MAX_VALUE;
+
+        CardLight best = null;
+        float bestGap = Float.MAX_VALUE;
+        float bestTie = Float.MAX_VALUE;
+
+        for (CardLight light : cards.values()) {
+            if (!light.coordinates.patch_isAttached()
+                    || light.isHiddenOrStacked()
+                    || isDeactivatedInStage(light)
+                    || resolveStage(light) != stage) {
+                continue;
+            }
+            if (!getRelativeRect(stage.coordinates, light.coordinates, SCRATCH_FOCUS_RECT)) {
+                continue;
+            }
+            if (SCRATCH_FOCUS_RECT.bottom <= 0f || SCRATCH_FOCUS_RECT.top >= feedHeight
+                    || SCRATCH_FOCUS_RECT.right <= 0f || SCRATCH_FOCUS_RECT.left >= feedWidth) {
+                continue;
+            }
+
+            final float gap = verticalGapToCenter(SCRATCH_FOCUS_RECT, centerY);
+            final float tie = Math.abs(SCRATCH_FOCUS_RECT.centerY() - centerY)
+                    + Math.abs(SCRATCH_FOCUS_RECT.centerX() - centerX) * HORIZONTAL_TIE_WEIGHT;
+
+            if (light == current) {
+                currentValid = true;
+                currentGap = gap;
+                currentTie = tie;
+            }
+            if (isCloserToCenter(gap, tie, bestGap, bestTie)) {
+                best = light;
+                bestGap = gap;
+                bestTie = tie;
+            }
+        }
+
+        if (best == null || !currentValid || best == current) {
+            return best;
+        }
+        if (shouldSwitchFocus(bestGap, bestTie, currentGap, currentTie, hysteresisPx)) {
+            return best;
+        }
+        return current;
+    }
+
+    private static float verticalGapToCenter(RectF rect, float centerY) {
+        if (centerY < rect.top) {
+            return rect.top - centerY;
+        }
+        if (centerY > rect.bottom) {
+            return centerY - rect.bottom;
+        }
+        return 0f;
+    }
+
+    private static boolean isCloserToCenter(float gapA, float tieA, float gapB, float tieB) {
+        if (Math.abs(gapA - gapB) > 0.5f) {
+            return gapA < gapB;
+        }
+        return tieA < tieB;
+    }
+
+    private static boolean shouldSwitchFocus(float bestGap, float bestTie,
+                                             float currentGap, float currentTie,
+                                             float hysteresisPx) {
+        if (bestGap == 0f && currentGap == 0f) {
+            return bestTie + hysteresisPx < currentTie;
+        }
+        return bestGap + hysteresisPx < currentGap;
+    }
+
+    // endregion
+
     // region Sampling.
 
     private static void runSampleTick() {
@@ -507,7 +773,13 @@ final class AmbientCardLight {
         }
 
         try {
-            if (pruneStaleEntries()) {
+            final long now = SystemClock.uptimeMillis();
+            final boolean removedLit = pruneStaleEntries();
+            final boolean focusChanged = updateAllStagesFocus(now);
+            if (focusChanged) {
+                scheduleFadeIfNeeded();
+            }
+            if (removedLit || focusChanged) {
                 bumpDrawTick();
             }
             if (cards.isEmpty()) {
@@ -515,6 +787,7 @@ final class AmbientCardLight {
             }
 
             AmbientSpeed speed = Settings.FEED_CARDS_AMBIENT_SPEED.get();
+            final boolean centerOnly = Settings.FEED_CARDS_AMBIENT_TARGET.get() == AmbientTarget.CENTER;
             Activity activity = getMainActivity();
             Window window = getSampleableWindow(activity);
             if (window == null) {
@@ -529,7 +802,6 @@ final class AmbientCardLight {
                 return;
             }
 
-            final long now = SystemClock.uptimeMillis();
             List<View> videoViews = collectVisibleVideoViews(decorView);
             long nextDelay = LONGEST_REST_MS;
             int sampled = 0;
@@ -538,7 +810,7 @@ final class AmbientCardLight {
                 if (sampled >= MAX_LIGHTS) {
                     break;
                 }
-                final long wait = sampleCard(window, light, videoViews, speed, now);
+                final long wait = sampleCard(window, light, videoViews, speed, centerOnly, now);
                 if (wait >= 0L) {
                     sampled++;
                     nextDelay = Math.min(nextDelay, wait);
@@ -591,16 +863,19 @@ final class AmbientCardLight {
     /**
      * Samples one visible card if due.
      *
-     * @return Suggested delay until this card should be checked again, or -1 if not visible.
+     * @return Suggested delay until this card should be checked again, or -1 if skipped.
      */
     private static long sampleCard(Window window, CardLight light, List<View> videoViews,
-                                   AmbientSpeed speed, long now) {
+                                   AmbientSpeed speed, boolean centerOnly, long now) {
         if (!light.coordinates.patch_isAttached() || light.isHiddenOrStacked()) {
             return -1L;
         }
 
         FeedStage stage = resolveStage(light);
         if (stage == null || isStageCovered(stage)) {
+            return -1L;
+        }
+        if (centerOnly && stage.focusedCard != light) {
             return -1L;
         }
 
@@ -644,7 +919,7 @@ final class AmbientCardLight {
 
         LayoutCoordinates media = light.findPrimaryMedia();
         if (media != null) {
-            sampleMediaCard(window, light, media, SCRATCH_STAGE_RECT, videoViews);
+            sampleMediaCard(window, light, media, SCRATCH_STAGE_RECT, videoViews, now);
         } else {
             samplePlainCard(window, light, cardRect, visibleCard, videoViews);
         }
@@ -652,7 +927,7 @@ final class AmbientCardLight {
     }
 
     private static void sampleMediaCard(Window window, CardLight light, LayoutCoordinates media,
-                                        Rect visibleStage, List<View> videoViews) {
+                                        Rect visibleStage, List<View> videoViews, long now) {
         Rect mediaRect = new Rect();
         if (!getWindowRect(media, mediaRect)) {
             return;
@@ -663,6 +938,11 @@ final class AmbientCardLight {
                 && visibleMedia.width() >= MIN_SAMPLE_PX
                 && visibleMedia.height() >= MIN_SAMPLE_PX;
         if (!mediaVisible) {
+            if (!light.hasColor) {
+                applyFallback(light, Settings.FEED_CARDS_AMBIENT_COLOR_MODE.get(), now);
+                bumpDrawTick();
+                scheduleFadeIfNeeded();
+            }
             return;
         }
 
@@ -675,7 +955,7 @@ final class AmbientCardLight {
 
         light.hasVideo = false;
         // Avoid replacing a full-photo glow with a thin sliver peeking at the edge of the feed.
-        if (light.seen != null && light.lastSampleWasMedia
+        if (light.seen != null && light.lastSampleWasMedia && !light.isFallbackGlow
                 && visibleMedia.height() < mediaRect.height() * MIN_RESAMPLE_VISIBLE_FRACTION) {
             return;
         }
@@ -763,17 +1043,32 @@ final class AmbientCardLight {
         try {
             PixelCopy.request(window, clamped, target, result -> {
                 light.asking = false;
-                if (result != PixelCopy.SUCCESS || !isSampleStillValid(light)) {
+                if (!isSampleStillValid(light)) {
                     return;
                 }
                 try {
-                    onSampleReady(light, readPixels(target), isMedia);
+                    if (result == PixelCopy.SUCCESS) {
+                        light.failedCopies = 0;
+                        onSampleReady(light, readPixels(target), isMedia);
+                    } else {
+                        onSampleFailed(light);
+                    }
                 } catch (Exception ex) {
                     Logger.printException(() -> "AmbientCardLight sample apply failure", ex);
                 }
             }, MAIN_HANDLER);
         } catch (IllegalArgumentException ignored) {
             light.asking = false;
+            onSampleFailed(light);
+        }
+    }
+
+    private static void onSampleFailed(CardLight light) {
+        light.failedCopies++;
+        if (!light.hasColor && light.failedCopies >= MAX_FAILED_COPIES_BEFORE_FALLBACK) {
+            applyFallback(light, Settings.FEED_CARDS_AMBIENT_COLOR_MODE.get(), SystemClock.uptimeMillis());
+            bumpDrawTick();
+            scheduleFadeIfNeeded();
         }
     }
 
@@ -785,7 +1080,8 @@ final class AmbientCardLight {
 
     private static void onSampleReady(CardLight light, int[] pixels, boolean isMedia) {
         final long now = SystemClock.uptimeMillis();
-        final boolean modeChanged = light.lastSampleWasMedia != isMedia;
+        AmbientColorMode mode = Settings.FEED_CARDS_AMBIENT_COLOR_MODE.get();
+        final boolean modeChanged = light.lastSampleWasMedia != isMedia || light.lastColorMode != mode;
         if (!modeChanged && light.seen != null && areSamplesClose(light.seen, pixels)) {
             light.rest(now);
             return;
@@ -794,36 +1090,60 @@ final class AmbientCardLight {
         light.stir();
         light.seen = pixels;
         light.lastSampleWasMedia = isMedia;
+        if (applySample(light, pixels, isMedia, mode, now)) {
+            bumpDrawTick();
+            scheduleFadeIfNeeded();
+        }
+    }
 
+    private static boolean applySample(CardLight light, int[] pixels, boolean isMedia,
+                                       AmbientColorMode mode, long now) {
+        final boolean isDarkTheme = RoundedPostCardsPatch.isDarkTheme();
+        final int fallbackGray = getFallbackGray(isDarkTheme);
         Rect kept = trimDarkEdges(pixels);
         light.mediaFillsSample = isMedia && kept != null
                 && kept.left == 0 && kept.top == 0
                 && kept.right == SAMPLE && kept.bottom == SAMPLE;
 
-        final boolean liftForDarkText = !isMedia && RoundedPostCardsPatch.isDarkTheme();
-        if (kept == null && !liftForDarkText) {
-            if (light.face == null || light.current == null) {
-                return;
+        if (mode == AmbientColorMode.SINGLE) {
+            ColorPick pick = extractSingleColor(pixels, kept, isMedia, fallbackGray);
+            final boolean unchanged = light.hasColor && light.lastColorMode == mode
+                    && !light.colorFading && light.singleShown == pick.rgb
+                    && light.isFallbackGlow == pick.isFallback;
+            light.isFallbackGlow = pick.isFallback;
+            if (unchanged) {
+                return false;
             }
-            // Fade out in the current colors instead of turning muddy on light themes.
-            int[] transparent = new int[SIDE * SIDE];
-            for (int i = 0; i < transparent.length; i++) {
-                transparent[i] = light.current[i] & 0x00FFFFFF;
-            }
-            light.startFade(transparent, now);
-            bumpDrawTick();
-            scheduleFadeIfNeeded();
-            return;
+            light.startSingleFade(pick.rgb, now);
+            return true;
         }
 
-        int[] target = buildGlowFace(pixels, kept, liftForDarkText);
-        light.startFade(target, now);
-        bumpDrawTick();
-        scheduleFadeIfNeeded();
+        final boolean mostlyBlack = isMostlyBlack(pixels, kept);
+        final boolean isFallback = mostlyBlack || !isMedia;
+        int[] edgeColors = buildEdgeColors(pixels, kept, isMedia, mostlyBlack, isDarkTheme, fallbackGray);
+        light.isFallbackGlow = isFallback;
+        light.startEdgeFade(edgeColors, now);
+        return true;
+    }
+
+    private static void applyFallback(CardLight light, AmbientColorMode mode, long now) {
+        final int fallbackGray = getFallbackGray(RoundedPostCardsPatch.isDarkTheme());
+        light.isFallbackGlow = true;
+        if (mode == AmbientColorMode.SINGLE) {
+            light.startSingleFade(fallbackGray, now);
+        } else {
+            int[] solid = new int[SAMPLE_COUNT];
+            Arrays.fill(solid, 0xFF000000 | fallbackGray);
+            light.startEdgeFade(solid, now);
+        }
+    }
+
+    private static int getFallbackGray(boolean isDarkTheme) {
+        return isDarkTheme ? FALLBACK_GRAY_DARK_THEME : FALLBACK_GRAY_LIGHT_THEME;
     }
 
     private static int[] readPixels(Bitmap bitmap) {
-        int[] pixels = new int[SAMPLE * SAMPLE];
+        int[] pixels = new int[SAMPLE_COUNT];
         bitmap.getPixels(pixels, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE);
         return pixels;
     }
@@ -885,7 +1205,10 @@ final class AmbientCardLight {
 
     // endregion
 
-    // region Glow bitmap generation (adapted from HushGram).
+    // region Color extraction and edge blur.
+
+    private record ColorPick(int rgb, boolean isFallback) {
+    }
 
     private static boolean areSamplesClose(int[] previous, int[] fresh) {
         long delta = 0L;
@@ -912,6 +1235,246 @@ final class AmbientCardLight {
         return ((pixel >> 16) & 0xFF) <= BLACK_THRESHOLD
                 && ((pixel >> 8) & 0xFF) <= BLACK_THRESHOLD
                 && (pixel & 0xFF) <= BLACK_THRESHOLD;
+    }
+
+    private static boolean isMostlyBlack(int[] pixels, @Nullable Rect kept) {
+        if (kept == null) {
+            return true;
+        }
+        long valueSum = 0L;
+        int colorfulCount = 0;
+        for (int pixel : pixels) {
+            final int r = (pixel >> 16) & 0xFF;
+            final int g = (pixel >> 8) & 0xFF;
+            final int b = pixel & 0xFF;
+            final int max = Math.max(r, Math.max(g, b));
+            final int min = Math.min(r, Math.min(g, b));
+            valueSum += max;
+            if (isColorful(max, max - min)) {
+                colorfulCount++;
+            }
+        }
+        final float avgValue = valueSum / (float) pixels.length;
+        final float colorfulFraction = colorfulCount / (float) pixels.length;
+        return avgValue < MOSTLY_BLACK_AVG_VALUE && colorfulFraction < MIN_COLORFUL_FRACTION_MEDIA;
+    }
+
+    private static boolean isColorful(int max, int chroma) {
+        return max >= MIN_VISIBLE_VALUE
+                && chroma >= MIN_COLORFUL_CHROMA
+                && chroma >= max * MIN_COLORFUL_SATURATION;
+    }
+
+    /**
+     * Picks one cohesive color for the entire card using a smoothed 12-bucket hue histogram so
+     * opposing colors (such as blue sky and orange sunset) never average into muddy gray.
+     * Falls back to a soft light gray for text-only, dark, or mostly-black samples.
+     */
+    private static ColorPick extractSingleColor(int[] pixels, @Nullable Rect kept,
+                                                boolean isMedia, int fallbackGray) {
+        if (kept == null) {
+            return new ColorPick(fallbackGray, true);
+        }
+
+        float[] bucketWeight = new float[HUE_BUCKETS];
+        float[] bucketR = new float[HUE_BUCKETS];
+        float[] bucketG = new float[HUE_BUCKETS];
+        float[] bucketB = new float[HUE_BUCKETS];
+
+        int totalCount = 0;
+        int colorfulCount = 0;
+        long sumR = 0L;
+        long sumG = 0L;
+        long sumB = 0L;
+
+        for (int y = kept.top; y < kept.bottom; y++) {
+            final int rowStart = y * SAMPLE;
+            for (int x = kept.left; x < kept.right; x++) {
+                final int pixel = pixels[rowStart + x];
+                final int r = (pixel >> 16) & 0xFF;
+                final int g = (pixel >> 8) & 0xFF;
+                final int b = pixel & 0xFF;
+                sumR += r;
+                sumG += g;
+                sumB += b;
+                totalCount++;
+
+                final int max = Math.max(r, Math.max(g, b));
+                final int min = Math.min(r, Math.min(g, b));
+                final int chroma = max - min;
+                if (!isColorful(max, chroma)) {
+                    continue;
+                }
+
+                colorfulCount++;
+                final float sat = chroma / (float) max;
+                final float val = max / 255f;
+                final float weight = sat * sat * val;
+                final int bucket = hueBucket(r, g, b, max, chroma);
+                bucketWeight[bucket] += weight;
+                bucketR[bucket] += r * weight;
+                bucketG[bucket] += g * weight;
+                bucketB[bucket] += b * weight;
+            }
+        }
+
+        if (totalCount == 0) {
+            return new ColorPick(fallbackGray, true);
+        }
+
+        final float minFraction = isMedia ? MIN_COLORFUL_FRACTION_MEDIA : MIN_COLORFUL_FRACTION_TEXT;
+        // Measure text-only cards against the full sample so a tiny icon in a short post
+        // does not override the default light-gray glow.
+        final int denominator = isMedia ? totalCount : pixels.length;
+        if (colorfulCount >= denominator * minFraction) {
+            final int rgb = averageWinningHue(bucketWeight, bucketR, bucketG, bucketB);
+            if (rgb >= 0) {
+                return new ColorPick(ensureVividBrightness(rgb), false);
+            }
+        }
+
+        if (!isMedia) {
+            return new ColorPick(fallbackGray, true);
+        }
+
+        final int avgR = (int) (sumR / totalCount);
+        final int avgG = (int) (sumG / totalCount);
+        final int avgB = (int) (sumB / totalCount);
+        final int avgMax = Math.max(avgR, Math.max(avgG, avgB));
+        if (avgMax < MIN_NEUTRAL_VALUE) {
+            return new ColorPick(fallbackGray, true);
+        }
+        return new ColorPick((avgR << 16) | (avgG << 8) | avgB, false);
+    }
+
+    private static int hueBucket(int r, int g, int b, int max, int chroma) {
+        final float sector;
+        if (max == r) {
+            sector = ((g - b) / (float) chroma + 6f) % 6f;
+        } else if (max == g) {
+            sector = (b - r) / (float) chroma + 2f;
+        } else {
+            sector = (r - g) / (float) chroma + 4f;
+        }
+        final int bucket = (int) (sector * (HUE_BUCKETS / 6f));
+        return ((bucket % HUE_BUCKETS) + HUE_BUCKETS) % HUE_BUCKETS;
+    }
+
+    private static int averageWinningHue(float[] weight, float[] r, float[] g, float[] b) {
+        int best = -1;
+        float bestScore = 0f;
+        for (int i = 0; i < HUE_BUCKETS; i++) {
+            final int prev = (i + HUE_BUCKETS - 1) % HUE_BUCKETS;
+            final int next = (i + 1) % HUE_BUCKETS;
+            final float score = weight[i] + 0.5f * (weight[prev] + weight[next]);
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best < 0 || bestScore <= 0f) {
+            return -1;
+        }
+        final int prev = (best + HUE_BUCKETS - 1) % HUE_BUCKETS;
+        final int next = (best + 1) % HUE_BUCKETS;
+        final int outR = clamp(Math.round((r[best] + 0.5f * (r[prev] + r[next])) / bestScore), 0, 255);
+        final int outG = clamp(Math.round((g[best] + 0.5f * (g[prev] + g[next])) / bestScore), 0, 255);
+        final int outB = clamp(Math.round((b[best] + 0.5f * (b[prev] + b[next])) / bestScore), 0, 255);
+        return (outR << 16) | (outG << 8) | outB;
+    }
+
+    /**
+     * Gently lifts a dim but genuinely colorful hue (such as deep navy or crimson) so it stays
+     * visible against a pure black background without altering its hue or saturation.
+     */
+    private static int ensureVividBrightness(int rgb) {
+        final int r = (rgb >> 16) & 0xFF;
+        final int g = (rgb >> 8) & 0xFF;
+        final int b = rgb & 0xFF;
+        final int max = Math.max(r, Math.max(g, b));
+        if (max <= 0 || max >= MIN_VIVID_VALUE) {
+            return rgb;
+        }
+        final float scale = MIN_VIVID_VALUE / (float) max;
+        return (Math.min(255, Math.round(r * scale)) << 16)
+                | (Math.min(255, Math.round(g * scale)) << 8)
+                | Math.min(255, Math.round(b * scale));
+    }
+
+    /**
+     * Builds an opaque SAMPLE x SAMPLE blurred RGB grid for edge-matching mode.
+     */
+    private static int[] buildEdgeColors(int[] pixels, @Nullable Rect kept, boolean isMedia,
+                                         boolean mostlyBlack, boolean isDarkTheme, int fallbackGray) {
+        int[] out = new int[SAMPLE_COUNT];
+        if (mostlyBlack || kept == null || (!isMedia && !isDarkTheme)) {
+            Arrays.fill(out, 0xFF000000 | fallbackGray);
+            return out;
+        }
+
+        final int keptWidth = kept.width();
+        final int keptHeight = kept.height();
+        for (int y = 0; y < SAMPLE; y++) {
+            final int srcRow = (kept.top + y * keptHeight / SAMPLE) * SAMPLE;
+            final int dstRow = y * SAMPLE;
+            for (int x = 0; x < SAMPLE; x++) {
+                final int sampleX = kept.left + x * keptWidth / SAMPLE;
+                out[dstRow + x] = pixels[srcRow + sampleX];
+            }
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            out = boxBlur(out, 2, true);
+            out = boxBlur(out, 2, false);
+        }
+
+        for (int i = 0; i < out.length; i++) {
+            int rgb = out[i] & 0x00FFFFFF;
+            if (!isMedia) {
+                rgb = liftToMinLuma(rgb, FALLBACK_GRAY_LUMA);
+            }
+            out[i] = 0xFF000000 | rgb;
+        }
+        return out;
+    }
+
+    private static int liftToMinLuma(int rgb, int minLuma) {
+        final int r = (rgb >> 16) & 0xFF;
+        final int g = (rgb >> 8) & 0xFF;
+        final int b = rgb & 0xFF;
+        final int luma = (r * 54 + g * 183 + b * 19) >> 8;
+        if (luma >= minLuma) {
+            return rgb;
+        }
+        final int lift = minLuma - luma;
+        return (Math.min(255, r + lift) << 16)
+                | (Math.min(255, g + lift) << 8)
+                | Math.min(255, b + lift);
+    }
+
+    private static int[] boxBlur(int[] in, int radius, boolean horizontal) {
+        int[] out = new int[in.length];
+        final int window = radius * 2 + 1;
+        for (int line = 0; line < SAMPLE; line++) {
+            for (int i = 0; i < SAMPLE; i++) {
+                int r = 0;
+                int g = 0;
+                int b = 0;
+                for (int k = -radius; k <= radius; k++) {
+                    final int at = clamp(i + k, 0, SAMPLE - 1);
+                    final int pixel = horizontal ? in[line * SAMPLE + at] : in[at * SAMPLE + line];
+                    r += (pixel >> 16) & 0xFF;
+                    g += (pixel >> 8) & 0xFF;
+                    b += pixel & 0xFF;
+                }
+                final int value = ((r / window) << 16) | ((g / window) << 8) | (b / window);
+                if (horizontal) {
+                    out[line * SAMPLE + i] = value;
+                } else {
+                    out[i * SAMPLE + line] = value;
+                }
+            }
+        }
+        return out;
     }
 
     @Nullable
@@ -962,104 +1525,17 @@ final class AmbientCardLight {
         return true;
     }
 
-    /**
-     * Builds a SIDE x SIDE glow bitmap with the trimmed sample in the center, its edge colors
-     * carried outward into the RING border, two passes of separable box blur, and a quadratic
-     * alpha falloff from 255 at the sample edge to 0 at the outermost texel.
-     */
-    private static int[] buildGlowFace(int[] pixels, @Nullable Rect kept, boolean liftForDarkText) {
-        int[] out = new int[SIDE * SIDE];
-        if (kept != null) {
-            final int keptWidth = kept.width();
-            final int keptHeight = kept.height();
-            for (int y = 0; y < SIDE; y++) {
-                final int sampleY = kept.top + clamp(y - RING, 0, SAMPLE - 1) * keptHeight / SAMPLE;
-                final int srcRow = sampleY * SAMPLE;
-                final int dstRow = y * SIDE;
-                for (int x = 0; x < SIDE; x++) {
-                    final int sampleX = kept.left + clamp(x - RING, 0, SAMPLE - 1) * keptWidth / SAMPLE;
-                    out[dstRow + x] = pixels[srcRow + sampleX];
-                }
-            }
-            for (int pass = 0; pass < 2; pass++) {
-                out = boxBlur(out, 2, true);
-                out = boxBlur(out, 2, false);
-            }
+    private static int averageRgb(int[] pixels) {
+        long r = 0L;
+        long g = 0L;
+        long b = 0L;
+        for (int pixel : pixels) {
+            r += (pixel >> 16) & 0xFF;
+            g += (pixel >> 8) & 0xFF;
+            b += pixel & 0xFF;
         }
-
-        for (int i = 0; i < out.length; i++) {
-            int rgb = out[i] & 0x00FFFFFF;
-            if (liftForDarkText) {
-                rgb = liftDarkTextColor(rgb);
-            }
-            out[i] = (RING_ALPHA[i] << 24) | rgb;
-        }
-        return out;
-    }
-
-    private static int liftDarkTextColor(int rgb) {
-        final int r = (rgb >> 16) & 0xFF;
-        final int g = (rgb >> 8) & 0xFF;
-        final int b = rgb & 0xFF;
-        final int luma = (r * 54 + g * 183 + b * 19) >> 8;
-        if (luma >= TEXT_CARD_MIN_LUMA) {
-            return rgb;
-        }
-        final int lift = TEXT_CARD_MIN_LUMA - luma;
-        return (Math.min(255, r + lift) << 16)
-                | (Math.min(255, g + lift) << 8)
-                | Math.min(255, b + lift);
-    }
-
-    private static int[] boxBlur(int[] in, int radius, boolean horizontal) {
-        int[] out = new int[in.length];
-        final int window = radius * 2 + 1;
-        for (int line = 0; line < SIDE; line++) {
-            for (int i = 0; i < SIDE; i++) {
-                int r = 0;
-                int g = 0;
-                int b = 0;
-                for (int k = -radius; k <= radius; k++) {
-                    final int at = clamp(i + k, 0, SIDE - 1);
-                    final int pixel = horizontal ? in[line * SIDE + at] : in[at * SIDE + line];
-                    r += (pixel >> 16) & 0xFF;
-                    g += (pixel >> 8) & 0xFF;
-                    b += pixel & 0xFF;
-                }
-                final int value = ((r / window) << 16) | ((g / window) << 8) | (b / window);
-                if (horizontal) {
-                    out[line * SIDE + i] = value;
-                } else {
-                    out[i * SIDE + line] = value;
-                }
-            }
-        }
-        return out;
-    }
-
-    private static int[] buildRingAlphaTable() {
-        int[] table = new int[SIDE * SIDE];
-        // Divide by (RING - 0.5f) so the outermost texel center reaches 0 with no visible border.
-        final float maxDistance = RING - 0.5f;
-        for (int y = 0; y < SIDE; y++) {
-            final float down = distanceOutsideSample(y);
-            for (int x = 0; x < SIDE; x++) {
-                final float across = distanceOutsideSample(x);
-                if (across == 0f && down == 0f) {
-                    table[y * SIDE + x] = 255;
-                    continue;
-                }
-                final float distance = Math.min(1f, (float) Math.hypot(across, down) / maxDistance);
-                final float falloff = 1f - distance;
-                table[y * SIDE + x] = Math.round(255f * falloff * falloff);
-            }
-        }
-        return table;
-    }
-
-    private static float distanceOutsideSample(int cell) {
-        final float middle = cell + 0.5f;
-        return Math.max(0f, Math.max(RING - middle, middle - (RING + SAMPLE)));
+        final int n = pixels.length;
+        return ((int) (r / n) << 16) | ((int) (g / n) << 8) | (int) (b / n);
     }
 
     private static int clamp(int value, int min, int max) {
@@ -1068,7 +1544,7 @@ final class AmbientCardLight {
 
     // endregion
 
-    // region Drawing.
+    // region Rounded-rectangle glow drawing.
 
     private static int getConfiguredStrength() {
         final int percent = SeekBarPreference.clampToRange(Settings.FEED_CARDS_AMBIENT_INTENSITY);
@@ -1101,11 +1577,13 @@ final class AmbientCardLight {
         canvas.clipRect(0f, 0f, feedWidth, feedHeight);
         try {
             for (CardLight light : cards.values()) {
-                Bitmap face = light.face;
-                if (face == null || !light.coordinates.patch_isAttached() || light.isHiddenOrStacked()) {
+                if (!light.hasColor || !light.coordinates.patch_isAttached()
+                        || light.isHiddenOrStacked()) {
                     continue;
                 }
-                if (resolveStage(light) != stage) {
+                final float scale = light.isFallbackGlow ? FALLBACK_OUTER_ALPHA_SCALE : 1f;
+                final int alpha = Math.round(strength * scale * light.colorAlpha * light.focusAlpha);
+                if (alpha <= 0 || resolveStage(light) != stage) {
                     continue;
                 }
                 if (!getRelativeRect(stage.coordinates, light.coordinates, SCRATCH_CARD_RECT)) {
@@ -1117,23 +1595,16 @@ final class AmbientCardLight {
                         || SCRATCH_CARD_RECT.left - spreadPx >= feedWidth) {
                     continue;
                 }
-
-                final float scale = light.lastSampleWasMedia ? 1f : TEXT_OUTER_ALPHA_SCALE;
-                final int alpha = Math.round(strength * scale);
-                if (alpha <= 0) {
-                    continue;
-                }
-                GLOW_PAINT.setAlpha(alpha);
-                drawNinePatchGlow(canvas, face, SCRATCH_CARD_RECT, spreadPx, cornerPx);
+                drawRoundedOuterGlow(canvas, light, SCRATCH_CARD_RECT, cornerPx, spreadPx, alpha);
             }
         } finally {
+            clearGlowPaint();
             canvas.restoreToCount(saved);
         }
     }
 
     private static void drawInnerGlow(ContentDrawScope scope, CardLight light) {
-        Bitmap face = light.face;
-        if (face == null || !Settings.FEED_CARDS_AMBIENT_AREA.get().includesInside()) {
+        if (!light.hasColor || !Settings.FEED_CARDS_AMBIENT_AREA.get().includesInside()) {
             return;
         }
 
@@ -1147,7 +1618,8 @@ final class AmbientCardLight {
 
         final float spreadPx = Settings.FEED_CARDS_AMBIENT_SPREAD.get().dp * density;
         final int strength = getConfiguredStrength();
-        if (strength <= 0 || spreadPx <= 0f) {
+        final float visibility = light.colorAlpha * light.focusAlpha;
+        if (strength <= 0 || spreadPx <= 0f || visibility <= 0f) {
             return;
         }
 
@@ -1158,99 +1630,217 @@ final class AmbientCardLight {
             LayoutCoordinates media = light.findPrimaryMedia();
             if (media != null && light.lastSampleWasMedia
                     && getRelativeRect(light.coordinates, media, SCRATCH_MEDIA_RECT)) {
-                final int alpha = Math.round(strength * INNER_MEDIA_ALPHA_SCALE);
+                final int alpha = Math.round(strength * INNER_MEDIA_ALPHA_SCALE * visibility);
                 if (alpha > 0) {
-                    GLOW_PAINT.setAlpha(alpha);
                     final float mediaCornerPx = light.mediaFillsSample
                             ? Math.min(MEDIA_CORNER_DP * density,
                             Math.min(SCRATCH_MEDIA_RECT.width(), SCRATCH_MEDIA_RECT.height()) * 0.25f)
                             : 0f;
-                    drawNinePatchGlow(canvas, face, SCRATCH_MEDIA_RECT, spreadPx, mediaCornerPx);
+                    drawRoundedOuterGlow(canvas, light, SCRATCH_MEDIA_RECT, mediaCornerPx, spreadPx, alpha);
                 }
             } else {
-                final int alpha = Math.round(strength * TEXT_INNER_ALPHA_SCALE);
+                final int alpha = Math.round(strength * TEXT_INNER_ALPHA_SCALE * visibility);
                 if (alpha > 0) {
-                    GLOW_PAINT.setAlpha(alpha);
-                    final float depth = Math.min(
-                            Math.min(spreadPx * 0.5f, TEXT_INNER_MAX_DP * density),
-                            Math.min(cardWidth, cardHeight) * 0.5f);
-                    drawInwardEdgeGlow(canvas, face, cardWidth, cardHeight, depth);
+                    final float cornerPx = RoundedPostCardsPatch.getCornerDp() * density;
+                    final float depth = Math.min(spreadPx * 0.5f, TEXT_INNER_MAX_DP * density);
+                    drawRoundedInwardGlow(canvas, light, cardWidth, cardHeight, cornerPx, depth, alpha);
                 }
             }
         } finally {
+            clearGlowPaint();
             canvas.restoreToCount(saved);
         }
     }
 
     /**
-     * Draws the eight outer 9-patch pieces around {@code lit} so the corners stay square
-     * regardless of aspect ratio, plus optional top/bottom strips tucked under rounded corners.
+     * Draws a concentric rounded-rectangle glow around {@code lit} using four radial-gradient
+     * corner quadrants centered at the card's actual corner centers and four matching linear
+     * edge strips, so the glow matches {@code cornerPx} seamlessly with zero squarish shoulders.
      */
-    private static void drawNinePatchGlow(Canvas canvas, Bitmap face, RectF lit,
-                                          float spread, float corner) {
-        PATCH_X[0] = lit.left - spread;
-        PATCH_X[1] = lit.left;
-        PATCH_X[2] = lit.right;
-        PATCH_X[3] = lit.right + spread;
-        PATCH_Y[0] = lit.top - spread;
-        PATCH_Y[1] = lit.top;
-        PATCH_Y[2] = lit.bottom;
-        PATCH_Y[3] = lit.bottom + spread;
-
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                if (row == 1 && col == 1) {
-                    continue;
-                }
-                SRC_RECT.set(NINE_PATCH_CELLS[col], NINE_PATCH_CELLS[row],
-                        NINE_PATCH_CELLS[col + 1], NINE_PATCH_CELLS[row + 1]);
-                DST_RECT.set(PATCH_X[col], PATCH_Y[row], PATCH_X[col + 1], PATCH_Y[row + 1]);
-                canvas.drawBitmap(face, SRC_RECT, DST_RECT, GLOW_PAINT);
-            }
+    private static void drawRoundedOuterGlow(Canvas canvas, CardLight light, RectF lit,
+                                             float cornerPx, float spreadPx, int alpha) {
+        final float maxCorner = Math.min(lit.width(), lit.height()) * 0.5f;
+        final float corner = Math.max(0f, Math.min(cornerPx, maxCorner));
+        final float outer = corner + spreadPx;
+        if (outer <= 0f) {
+            return;
         }
 
-        final float strip = Math.min(corner, lit.height() * 0.5f);
-        if (strip > 0f) {
-            SRC_RECT.set(RING, RING, RING + SAMPLE, RING + 1);
-            DST_RECT.set(lit.left, lit.top, lit.right, lit.top + strip);
-            canvas.drawBitmap(face, SRC_RECT, DST_RECT, GLOW_PAINT);
+        Shader colorShader = prepareGlowPaint(light, lit.left, lit.top, lit.width(), lit.height(), alpha);
+        RadialGradient cornerGrad = getOuterCornerGradient(corner / outer);
 
-            SRC_RECT.set(RING, RING + SAMPLE - 1, RING + SAMPLE, RING + SAMPLE);
-            DST_RECT.set(lit.left, lit.bottom - strip, lit.right, lit.bottom);
-            canvas.drawBitmap(face, SRC_RECT, DST_RECT, GLOW_PAINT);
-        }
+        final float ix0 = lit.left + corner;
+        final float ix1 = lit.right - corner;
+        final float iy0 = lit.top + corner;
+        final float iy1 = lit.bottom - corner;
+        final float ox0 = lit.left - spreadPx;
+        final float ox1 = lit.right + spreadPx;
+        final float oy0 = lit.top - spreadPx;
+        final float oy1 = lit.bottom + spreadPx;
+
+        drawCorner(canvas, ox0, oy0, ix0, iy0, ix0, iy0, outer, cornerGrad, colorShader);
+        drawCorner(canvas, ix1, oy0, ox1, iy0, ix1, iy0, outer, cornerGrad, colorShader);
+        drawCorner(canvas, ox0, iy1, ix0, oy1, ix0, iy1, outer, cornerGrad, colorShader);
+        drawCorner(canvas, ix1, iy1, ox1, oy1, ix1, iy1, outer, cornerGrad, colorShader);
+
+        drawEdge(canvas, ix0, oy0, ix1, lit.top, 1f, -spreadPx, 0f, lit.top,
+                VERTICAL_EDGE_GRADIENT, colorShader);
+        drawEdge(canvas, ix0, lit.bottom, ix1, oy1, 1f, spreadPx, 0f, lit.bottom,
+                VERTICAL_EDGE_GRADIENT, colorShader);
+        drawEdge(canvas, ox0, iy0, lit.left, iy1, -spreadPx, 1f, lit.left, 0f,
+                HORIZONTAL_EDGE_GRADIENT, colorShader);
+        drawEdge(canvas, lit.right, iy0, ox1, iy1, spreadPx, 1f, lit.right, 0f,
+                HORIZONTAL_EDGE_GRADIENT, colorShader);
     }
 
     /**
-     * Draws a soft inward glow from all four edges of a card that has no media box, flipping
-     * each outer ring strip so it peaks at the card edge and fades cleanly to the interior.
+     * Draws a seamless rounded inward vignette from the four edges of a card without media.
      */
-    private static void drawInwardEdgeGlow(Canvas canvas, Bitmap face,
-                                           float width, float height, float depth) {
+    private static void drawRoundedInwardGlow(Canvas canvas, CardLight light, float width, float height,
+                                              float cornerPx, float depthPx, int alpha) {
+        final float maxRadius = Math.min(width, height) * 0.5f;
+        final float depth = Math.min(depthPx, maxRadius);
         if (depth <= 0f) {
             return;
         }
-        drawFlippedStrip(canvas, face, RING, 0, RING + SAMPLE, RING,
-                0f, 0f, width, depth, false, true);
-        drawFlippedStrip(canvas, face, RING, RING + SAMPLE, RING + SAMPLE, SIDE,
-                0f, height - depth, width, height, false, true);
-        drawFlippedStrip(canvas, face, 0, RING, RING, RING + SAMPLE,
-                0f, 0f, depth, height, true, false);
-        drawFlippedStrip(canvas, face, RING + SAMPLE, RING, SIDE, RING + SAMPLE,
-                width - depth, 0f, width, height, true, false);
+        final float radius = Math.max(Math.min(Math.max(0f, cornerPx), maxRadius), depth);
+
+        Shader colorShader = prepareGlowPaint(light, 0f, 0f, width, height, alpha);
+        RadialGradient cornerGrad = getInnerCornerGradient((radius - depth) / radius);
+
+        final float rx1 = width - radius;
+        final float ry1 = height - radius;
+
+        drawCorner(canvas, 0f, 0f, radius, radius, radius, radius, radius, cornerGrad, colorShader);
+        drawCorner(canvas, rx1, 0f, width, radius, rx1, radius, radius, cornerGrad, colorShader);
+        drawCorner(canvas, 0f, ry1, radius, height, radius, ry1, radius, cornerGrad, colorShader);
+        drawCorner(canvas, rx1, ry1, width, height, rx1, ry1, radius, cornerGrad, colorShader);
+
+        drawEdge(canvas, radius, 0f, rx1, depth, 1f, depth, 0f, 0f,
+                VERTICAL_EDGE_GRADIENT, colorShader);
+        drawEdge(canvas, radius, height - depth, rx1, height, 1f, -depth, 0f, height,
+                VERTICAL_EDGE_GRADIENT, colorShader);
+        drawEdge(canvas, 0f, radius, depth, ry1, depth, 1f, 0f, 0f,
+                HORIZONTAL_EDGE_GRADIENT, colorShader);
+        drawEdge(canvas, width - depth, radius, width, ry1, -depth, 1f, width, 0f,
+                HORIZONTAL_EDGE_GRADIENT, colorShader);
     }
 
-    private static void drawFlippedStrip(Canvas canvas, Bitmap face,
-                                         int srcL, int srcT, int srcR, int srcB,
-                                         float dstL, float dstT, float dstR, float dstB,
-                                         boolean flipX, boolean flipY) {
-        final int saved = canvas.save();
-        canvas.scale(flipX ? -1f : 1f, flipY ? -1f : 1f,
-                (dstL + dstR) * 0.5f, (dstT + dstB) * 0.5f);
-        SRC_RECT.set(srcL, srcT, srcR, srcB);
-        DST_RECT.set(dstL, dstT, dstR, dstB);
-        canvas.drawBitmap(face, SRC_RECT, DST_RECT, GLOW_PAINT);
-        canvas.restoreToCount(saved);
+    @Nullable
+    private static Shader prepareGlowPaint(CardLight light, float left, float top,
+                                           float width, float height, int alpha) {
+        GLOW_PAINT.setAlpha(clamp(alpha, 0, 255));
+        if (light.lastColorMode == AmbientColorMode.EDGE && light.edgeBitmap != null) {
+            GLOW_PAINT.setColorFilter(null);
+            BitmapShader shader = new BitmapShader(light.edgeBitmap,
+                    Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                shader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+            }
+            COLOR_MATRIX.setScale(width / SAMPLE, height / SAMPLE);
+            COLOR_MATRIX.postTranslate(left, top);
+            shader.setLocalMatrix(COLOR_MATRIX);
+            return shader;
+        }
+        GLOW_PAINT.setColorFilter(getTintFilter(light.singleCurrent));
+        return null;
+    }
+
+    private static void clearGlowPaint() {
+        GLOW_PAINT.setShader(null);
+        GLOW_PAINT.setColorFilter(null);
+    }
+
+    private static void drawCorner(Canvas canvas, float left, float top, float right, float bottom,
+                                   float cx, float cy, float radius,
+                                   Shader alphaShader, @Nullable Shader colorShader) {
+        if (right <= left || bottom <= top) {
+            return;
+        }
+        GRAD_MATRIX.setScale(radius, radius);
+        GRAD_MATRIX.postTranslate(cx, cy);
+        drawShaderRect(canvas, left, top, right, bottom, alphaShader, colorShader);
+    }
+
+    private static void drawEdge(Canvas canvas, float left, float top, float right, float bottom,
+                                 float scaleX, float scaleY, float translateX, float translateY,
+                                 Shader alphaShader, @Nullable Shader colorShader) {
+        if (right <= left || bottom <= top) {
+            return;
+        }
+        GRAD_MATRIX.setScale(scaleX, scaleY);
+        GRAD_MATRIX.postTranslate(translateX, translateY);
+        drawShaderRect(canvas, left, top, right, bottom, alphaShader, colorShader);
+    }
+
+    private static void drawShaderRect(Canvas canvas, float left, float top, float right, float bottom,
+                                       Shader alphaShader, @Nullable Shader colorShader) {
+        alphaShader.setLocalMatrix(GRAD_MATRIX);
+        if (colorShader != null) {
+            GLOW_PAINT.setShader(new ComposeShader(colorShader, alphaShader, PorterDuff.Mode.DST_IN));
+        } else {
+            GLOW_PAINT.setShader(alphaShader);
+        }
+        canvas.drawRect(left, top, right, bottom, GLOW_PAINT);
+    }
+
+    private static ColorFilter getTintFilter(int rgb) {
+        final int masked = rgb & 0x00FFFFFF;
+        if (cachedTintFilter == null || cachedTintRgb != masked) {
+            cachedTintRgb = masked;
+            cachedTintFilter = new PorterDuffColorFilter(0xFF000000 | masked, PorterDuff.Mode.SRC_IN);
+        }
+        return cachedTintFilter;
+    }
+
+    private static LinearGradient buildUnitEdgeGradient(boolean horizontal) {
+        int[] colors = new int[FALLOFF_STEPS + 1];
+        float[] stops = new float[FALLOFF_STEPS + 1];
+        for (int k = 0; k <= FALLOFF_STEPS; k++) {
+            final float t = k / (float) FALLOFF_STEPS;
+            final float falloff = 1f - t;
+            stops[k] = t;
+            colors[k] = (Math.round(255f * falloff * falloff) << 24) | 0x00FFFFFF;
+        }
+        return new LinearGradient(0f, 0f, horizontal ? 1f : 0f, horizontal ? 0f : 1f,
+                colors, stops, Shader.TileMode.CLAMP);
+    }
+
+    private static RadialGradient getOuterCornerGradient(float cornerRatio) {
+        return getCachedCornerGradient(outerCornerGradients, cornerRatio, false);
+    }
+
+    private static RadialGradient getInnerCornerGradient(float innerRatio) {
+        return getCachedCornerGradient(innerCornerGradients, innerRatio, true);
+    }
+
+    private static RadialGradient getCachedCornerGradient(Map<Integer, RadialGradient> cache,
+                                                          float ratio, boolean inward) {
+        final int key = clamp(Math.round(ratio * RATIO_SCALE), 0, MAX_RATIO_KEY);
+        RadialGradient cached = cache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (cache.size() >= MAX_CACHED_GRADIENTS) {
+            cache.clear();
+        }
+        final float start = key / (float) RATIO_SCALE;
+        final int offset = key > 0 ? 1 : 0;
+        int[] colors = new int[FALLOFF_STEPS + 1 + offset];
+        float[] stops = new float[FALLOFF_STEPS + 1 + offset];
+        if (offset == 1) {
+            stops[0] = 0f;
+            colors[0] = inward ? 0x00FFFFFF : 0xFFFFFFFF;
+        }
+        for (int k = 0; k <= FALLOFF_STEPS; k++) {
+            final float t = k / (float) FALLOFF_STEPS;
+            final float curve = inward ? t : (1f - t);
+            stops[offset + k] = k == FALLOFF_STEPS ? 1f : start + (1f - start) * t;
+            colors[offset + k] = (Math.round(255f * curve * curve) << 24) | 0x00FFFFFF;
+        }
+        RadialGradient created = new RadialGradient(0f, 0f, 1f, colors, stops, Shader.TileMode.CLAMP);
+        cache.put(key, created);
+        return created;
     }
 
     // endregion
@@ -1445,6 +2035,8 @@ final class AmbientCardLight {
         final LayoutCoordinates coordinates;
         @Nullable
         LayoutCoordinates parent;
+        @Nullable
+        CardLight focusedCard;
         int frameSeq;
         boolean scrolledThisFrame;
         long lastVerifiedTick = -1L;
@@ -1488,32 +2080,53 @@ final class AmbientCardLight {
         int lastSampleX = Integer.MIN_VALUE;
         int lastSampleY = Integer.MIN_VALUE;
         int unchangedCount;
+        int failedCopies;
         long restUntil;
         boolean hasVideo;
         boolean lastSampleWasMedia;
         boolean mediaFillsSample;
+        boolean isFallbackGlow;
         boolean asking;
+
+        @Nullable
+        AmbientColorMode lastColorMode;
+        boolean hasColor;
+        float colorAlpha;
+        private float colorAlphaFrom;
+        private long colorFadeStartMs;
+        private int colorFadeDurationMs;
+        boolean colorFading;
+
+        int singleCurrent;
+        private int singleBefore;
+        int singleShown;
 
         @Nullable
         private Bitmap copy;
         @Nullable
         int[] seen;
         @Nullable
-        Bitmap face;
+        Bitmap edgeBitmap;
         @Nullable
-        private int[] before;
+        private int[] edgeBefore;
         @Nullable
-        private int[] shown;
+        private int[] edgeShown;
         @Nullable
-        int[] current;
-        private long fadeStartMs;
-        private int fadeDurationMs;
-        boolean fading;
+        private int[] edgeCurrent;
 
-        CardLight(LayoutCoordinates coordinates, long now) {
+        float focusAlpha;
+        private float focusFrom;
+        private float focusTo;
+        private long focusStartMs;
+        private int focusDurationMs;
+        boolean focusFading;
+
+        CardLight(LayoutCoordinates coordinates, long now, boolean initiallyFocused) {
             this.coordinates = coordinates;
             this.createdAtMs = now;
             this.lastPositionMs = now;
+            this.focusAlpha = initiallyFocused ? 1f : 0f;
+            this.focusTo = this.focusAlpha;
         }
 
         Bitmap ensureCopyBitmap() {
@@ -1587,57 +2200,134 @@ final class AmbientCardLight {
             }
             final int sampleMs = Settings.FEED_CARDS_AMBIENT_SPEED.get().sampleMillis;
             final long wait = (long) sampleMs << Math.min(unchangedCount - STEADY_SAMPLES + 1, 8);
-            // Keep checking a still-loading (all-dark) card at least once a second so it lights
-            // up promptly once its image arrives without resizing the placeholder.
-            final long maxRest = face == null ? Math.max(sampleMs, UNLIT_MAX_REST_MS) : LONGEST_REST_MS;
+            // Keep checking a still-loading media card at least once a second so it switches from
+            // fallback gray to its real photo color promptly once decoded.
+            final boolean waitingForMedia = !hasColor || (lastSampleWasMedia && isFallbackGlow);
+            final long maxRest = waitingForMedia ? Math.max(sampleMs, UNLIT_MAX_REST_MS) : LONGEST_REST_MS;
             restUntil = now + Math.min(wait, maxRest);
         }
 
-        void startFade(int[] target, long now) {
-            if (face == null || before == null || shown == null || current == null) {
-                face = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888);
-                before = new int[SIDE * SIDE];
-                shown = new int[SIDE * SIDE];
-                current = new int[SIDE * SIDE];
-                // Fade the first glow in from transparent in its own colors, never from black.
-                for (int i = 0; i < target.length; i++) {
-                    current[i] = target[i] & 0x00FFFFFF;
+        void startSingleFade(int targetRgb, long now) {
+            final int masked = targetRgb & 0x00FFFFFF;
+            if (!hasColor) {
+                // Fade the first glow in from transparent in its own color, never from black.
+                singleBefore = masked;
+                singleCurrent = masked;
+                colorAlphaFrom = 0f;
+                hasColor = true;
+            } else {
+                if (lastColorMode == AmbientColorMode.EDGE && edgeCurrent != null) {
+                    singleCurrent = averageRgb(edgeCurrent);
                 }
+                singleBefore = singleCurrent;
+                colorAlphaFrom = colorAlpha;
             }
-            System.arraycopy(current, 0, before, 0, current.length);
-            System.arraycopy(target, 0, shown, 0, target.length);
-            fadeStartMs = now;
-            fadeDurationMs = Settings.FEED_CARDS_AMBIENT_SPEED.get().fadeMillis;
-            fading = true;
-            blend(now);
+            lastColorMode = AmbientColorMode.SINGLE;
+            singleShown = masked;
+            colorFadeStartMs = now;
+            colorFadeDurationMs = Settings.FEED_CARDS_AMBIENT_SPEED.get().fadeMillis;
+            colorFading = true;
+            blendColor(now);
         }
 
-        boolean blend(long now) {
-            if (!fading || face == null || before == null || shown == null || current == null) {
-                fading = false;
+        void startEdgeFade(int[] target, long now) {
+            final boolean wasEdge = lastColorMode == AmbientColorMode.EDGE;
+            if (edgeBitmap == null || edgeBefore == null || edgeShown == null || edgeCurrent == null) {
+                edgeBitmap = Bitmap.createBitmap(SAMPLE, SAMPLE, Bitmap.Config.ARGB_8888);
+                edgeBefore = new int[SAMPLE_COUNT];
+                edgeShown = new int[SAMPLE_COUNT];
+                edgeCurrent = new int[SAMPLE_COUNT];
+                if (hasColor) {
+                    Arrays.fill(edgeCurrent, 0xFF000000 | singleCurrent);
+                } else {
+                    System.arraycopy(target, 0, edgeCurrent, 0, SAMPLE_COUNT);
+                }
+            } else if (!wasEdge && hasColor) {
+                Arrays.fill(edgeCurrent, 0xFF000000 | singleCurrent);
+            }
+            lastColorMode = AmbientColorMode.EDGE;
+            colorAlphaFrom = hasColor ? colorAlpha : 0f;
+            hasColor = true;
+            System.arraycopy(edgeCurrent, 0, edgeBefore, 0, SAMPLE_COUNT);
+            System.arraycopy(target, 0, edgeShown, 0, SAMPLE_COUNT);
+            singleCurrent = averageRgb(edgeCurrent);
+            colorFadeStartMs = now;
+            colorFadeDurationMs = Settings.FEED_CARDS_AMBIENT_SPEED.get().fadeMillis;
+            colorFading = true;
+            blendColor(now);
+        }
+
+        boolean blendColor(long now) {
+            if (!colorFading || !hasColor) {
+                colorFading = false;
                 return false;
             }
-            final float progress = fadeDurationMs <= 0
+            final float progress = colorFadeDurationMs <= 0
                     ? 1f
-                    : Math.min(1f, Math.max(0f, (now - fadeStartMs) / (float) fadeDurationMs));
-            for (int i = 0; i < current.length; i++) {
-                current[i] = mixArgb(before[i], shown[i], progress);
+                    : Math.min(1f, Math.max(0f, (now - colorFadeStartMs) / (float) colorFadeDurationMs));
+            colorAlpha = colorAlphaFrom + (1f - colorAlphaFrom) * progress;
+
+            if (lastColorMode == AmbientColorMode.EDGE
+                    && edgeBitmap != null && edgeBefore != null && edgeShown != null && edgeCurrent != null) {
+                for (int i = 0; i < SAMPLE_COUNT; i++) {
+                    edgeCurrent[i] = 0xFF000000 | mixRgb(edgeBefore[i], edgeShown[i], progress);
+                }
+                edgeBitmap.setPixels(edgeCurrent, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE);
+                if (progress >= 1f) {
+                    singleCurrent = averageRgb(edgeCurrent);
+                }
+            } else {
+                singleCurrent = mixRgb(singleBefore, singleShown, progress);
             }
-            face.setPixels(current, 0, SIDE, 0, 0, SIDE, SIDE);
+
             if (progress >= 1f) {
-                fading = false;
+                colorFading = false;
             }
-            return fading;
+            return colorFading;
         }
 
-        private static int mixArgb(int from, int to, float progress) {
-            int out = 0;
-            for (int shift = 0; shift < 32; shift += 8) {
-                final int a = (from >>> shift) & 0xFF;
-                final int b = (to >>> shift) & 0xFF;
-                out |= Math.round(a + (b - a) * progress) << shift;
+        boolean setFocusTarget(float target, long now, int durationMs) {
+            if (Math.abs(focusTo - target) < 0.001f) {
+                return false;
             }
-            return out;
+            focusFrom = focusAlpha;
+            focusTo = target;
+            final float remaining = Math.abs(target - focusFrom);
+            if (remaining < 0.005f || durationMs <= 0) {
+                focusAlpha = target;
+                focusFading = false;
+                return true;
+            }
+            focusStartMs = now;
+            focusDurationMs = Math.max(1, Math.round(durationMs * remaining));
+            focusFading = true;
+            return true;
+        }
+
+        boolean blendFocus(long now) {
+            if (!focusFading) {
+                return false;
+            }
+            final float progress = focusDurationMs <= 0
+                    ? 1f
+                    : Math.min(1f, Math.max(0f, (now - focusStartMs) / (float) focusDurationMs));
+            focusAlpha = focusFrom + (focusTo - focusFrom) * progress;
+            if (progress >= 1f) {
+                focusAlpha = focusTo;
+                focusFading = false;
+            }
+            return focusFading;
+        }
+
+        private static int mixRgb(int from, int to, float progress) {
+            final int r = mixChannel((from >> 16) & 0xFF, (to >> 16) & 0xFF, progress);
+            final int g = mixChannel((from >> 8) & 0xFF, (to >> 8) & 0xFF, progress);
+            final int b = mixChannel(from & 0xFF, to & 0xFF, progress);
+            return (r << 16) | (g << 8) | b;
+        }
+
+        private static int mixChannel(int a, int b, float progress) {
+            return Math.round(a + (b - a) * progress);
         }
     }
 
@@ -1690,6 +2380,11 @@ final class AmbientCardLight {
 
                 if (stage != null) {
                     stage.lastDrawOrder = ++stageDrawCounter;
+                    if (stage.focusedCard == null
+                            && Settings.FEED_CARDS_AMBIENT_TARGET.get() == AmbientTarget.CENTER
+                            && !cards.isEmpty()) {
+                        scheduleFocusUpdate();
+                    }
                     drawOuterGlows(scope, stage);
                 }
             } catch (Exception ex) {
@@ -1744,10 +2439,11 @@ final class AmbientCardLight {
                     return null;
                 }
                 final long now = SystemClock.uptimeMillis();
+                final boolean centerOnly = Settings.FEED_CARDS_AMBIENT_TARGET.get() == AmbientTarget.CENTER;
                 CardLight light = cards.get(coordinates);
                 boolean isNew = light == null;
                 if (isNew) {
-                    light = new CardLight(coordinates, now);
+                    light = new CardLight(coordinates, now, !centerOnly);
                     cards.put(coordinates, light);
                 }
                 light.stackedCard = handle.stackedCard;
@@ -1766,7 +2462,10 @@ final class AmbientCardLight {
                     // any in-flight PixelCopy for the old post is ignored.
                     if (!isNew && !Float.isNaN(light.lastRelY) && stageHeight > 0
                             && Math.abs(relY - light.lastRelY) > stageHeight * REUSE_JUMP_FRACTION) {
-                        light = new CardLight(coordinates, now);
+                        if (stage.focusedCard == light) {
+                            stage.focusedCard = null;
+                        }
+                        light = new CardLight(coordinates, now, !centerOnly);
                         light.stage = stage;
                         light.stackedCard = handle.stackedCard;
                         cards.put(coordinates, light);
@@ -1793,10 +2492,20 @@ final class AmbientCardLight {
                         stage.scrolledThisFrame = true;
                         light.stir();
                         markScrollDirty();
-                        wakeSampler(isNew ? INITIAL_SAMPLE_DELAY_MS
-                                : Settings.FEED_CARDS_AMBIENT_SPEED.get().sampleMillis);
+                        if (centerOnly) {
+                            scheduleFocusUpdate();
+                            if (stage.focusedCard == light) {
+                                wakeSampler(Settings.FEED_CARDS_AMBIENT_SPEED.get().sampleMillis);
+                            }
+                        } else {
+                            wakeSampler(isNew ? INITIAL_SAMPLE_DELAY_MS
+                                    : Settings.FEED_CARDS_AMBIENT_SPEED.get().sampleMillis);
+                        }
                     }
                 } else if (isNew) {
+                    if (centerOnly) {
+                        scheduleFocusUpdate();
+                    }
                     wakeSampler(INITIAL_SAMPLE_DELAY_MS);
                 }
             } catch (Exception ex) {
@@ -1866,9 +2575,11 @@ final class AmbientCardLight {
             if (getMainActivity() == activity) {
                 isMainResumed = true;
                 scrollDirtyThisFrame = false;
-                postDrawBump();
-                wakeSampler(INITIAL_SAMPLE_DELAY_MS);
-                scheduleFadeIfNeeded();
+                try {
+                    refreshForSettings();
+                } catch (Exception ex) {
+                    Logger.printException(() -> "AmbientCardLight onActivityResumed failure", ex);
+                }
             }
         }
 

@@ -239,6 +239,14 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.FEED_CARDS_AMBIENT_AREA
             ));
+            addIndentedPreference(group, new CustomDialogListPreference(
+                    context,
+                    Settings.FEED_CARDS_AMBIENT_COLOR_MODE
+            ));
+            addIndentedPreference(group, new CustomDialogListPreference(
+                    context,
+                    Settings.FEED_CARDS_AMBIENT_TARGET
+            ));
             addIndentedPreference(group, new SeekBarSettingPreference(
                     context,
                     Settings.FEED_CARDS_AMBIENT_INTENSITY

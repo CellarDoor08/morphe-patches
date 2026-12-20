@@ -88,6 +88,12 @@ Second \"item\" text"</string>
     <string name="morphe_feed_cards_ambient_area_entry_both">Outside and inside</string>
     <string name="morphe_feed_cards_ambient_area_entry_outside">Outside only</string>
     <string name="morphe_feed_cards_ambient_area_entry_inside">Inside only</string>
+    <string name="morphe_feed_cards_ambient_color_mode_title">Glow color</string>
+    <string name="morphe_feed_cards_ambient_color_mode_entry_single">Single color</string>
+    <string name="morphe_feed_cards_ambient_color_mode_entry_edge">Match edges</string>
+    <string name="morphe_feed_cards_ambient_target_title">Lit cards</string>
+    <string name="morphe_feed_cards_ambient_target_entry_center">Middle card only</string>
+    <string name="morphe_feed_cards_ambient_target_entry_all">All visible cards</string>
     <string name="morphe_feed_cards_ambient_intensity_title">Glow intensity</string>
     <string name="morphe_feed_cards_ambient_intensity_summary">How bright the ambient glow is</string>
     <string name="morphe_feed_cards_ambient_spread_title">Glow spread</string>

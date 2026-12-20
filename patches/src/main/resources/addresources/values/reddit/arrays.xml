@@ -53,6 +53,22 @@
         <item>OUTSIDE</item>
         <item>INSIDE</item>
     </string-array>
+    <string-array name="morphe_feed_cards_ambient_color_mode_entries">
+        <item>@string/morphe_feed_cards_ambient_color_mode_entry_single</item>
+        <item>@string/morphe_feed_cards_ambient_color_mode_entry_edge</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_color_mode_entry_values" translatable="false">
+        <item>SINGLE</item>
+        <item>EDGE</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_target_entries">
+        <item>@string/morphe_feed_cards_ambient_target_entry_center</item>
+        <item>@string/morphe_feed_cards_ambient_target_entry_all</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_target_entry_values" translatable="false">
+        <item>CENTER</item>
+        <item>ALL</item>
+    </string-array>
     <string-array name="morphe_feed_cards_ambient_spread_entries">
         <item>@string/morphe_feed_cards_ambient_spread_entry_narrow</item>
         <item>@string/morphe_feed_cards_ambient_spread_entry_medium</item>
