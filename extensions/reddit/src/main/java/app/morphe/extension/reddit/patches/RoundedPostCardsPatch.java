@@ -50,6 +50,7 @@ import app.morphe.extension.reddit.utils.ComposeUtils.Modifier;
 import app.morphe.extension.reddit.utils.ComposeUtils.MutableState;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.shared.settings.preference.SeekBarPreference;
 import app.morphe.extension.shared.ui.WindowTouchInterceptor;
 import kotlin.jvm.functions.Function1;
@@ -79,7 +80,84 @@ public final class RoundedPostCardsPatch {
         /**
          * Keeps the exact theme background and adds a subtle top sheen and diagonal glass rim.
          */
-        GLASS
+        GLASS,
+        /**
+         * Keeps the exact theme background and draws a soft ambient glow matching each post.
+         */
+        AMBIENT
+    }
+
+    /**
+     * Where the ambient card glow is drawn.
+     */
+    public enum AmbientArea {
+        BOTH(true, true),
+        OUTSIDE(true, false),
+        INSIDE(false, true);
+
+        private final boolean outside;
+        private final boolean inside;
+
+        AmbientArea(boolean outside, boolean inside) {
+            this.outside = outside;
+            this.inside = inside;
+        }
+
+        boolean includesOutside() {
+            return outside;
+        }
+
+        boolean includesInside() {
+            return inside;
+        }
+    }
+
+    /**
+     * How far the ambient glow reaches outward, in dp.
+     */
+    public enum AmbientSpread {
+        NARROW(32),
+        MEDIUM(64),
+        WIDE(112);
+
+        final int dp;
+
+        AmbientSpread(int dp) {
+            this.dp = dp;
+        }
+    }
+
+    /**
+     * How often the ambient glow samples visible posts and how long each color fade lasts.
+     */
+    public enum AmbientSpeed {
+        SLOW(900, 1200),
+        MEDIUM(350, 450),
+        FAST(120, 160);
+
+        final int sampleMillis;
+        final int fadeMillis;
+
+        AmbientSpeed(int sampleMillis, int fadeMillis) {
+            this.sampleMillis = sampleMillis;
+            this.fadeMillis = fadeMillis;
+        }
+    }
+
+    /**
+     * Enables ambient glow sub-settings only when rounded cards use the Ambient style.
+     */
+    public static final class AmbientStyleAvailability implements Setting.Availability {
+        @Override
+        public boolean isAvailable() {
+            return Settings.FEED_CARDS.get()
+                    && Settings.FEED_CARDS_STYLE.get() == CardStyle.AMBIENT;
+        }
+
+        @Override
+        public List<Setting<?>> getParentSettings() {
+            return List.of(Settings.FEED_CARDS, Settings.FEED_CARDS_STYLE);
+        }
     }
 
     /**
@@ -114,6 +192,14 @@ public final class RoundedPostCardsPatch {
         boolean patch_isAttached();
 
         long patch_getSize();
+    }
+
+    /**
+     * Optional Compose LayoutCoordinates extension for window-space positions (Reddit 2026.40.0).
+     * Interface added during patching.
+     */
+    public interface WindowLayoutCoordinates {
+        long patch_localToWindow(long relativeToLocal);
     }
 
     /**
@@ -250,6 +336,11 @@ public final class RoundedPostCardsPatch {
     private static MutableState pureBlackState;
     private static float lastRootWidth;
     /**
+     * StackedCard created by getOuterModifier, consumed immediately by clipCard on the same card.
+     */
+    @Nullable
+    private static StackedCard pendingStackedCard;
+    /**
      * Card in the stack that got the last touch down, if the touch can still be a tap.
      */
     @Nullable
@@ -270,6 +361,14 @@ public final class RoundedPostCardsPatch {
 
     static boolean isTrackingFeeds() {
         return STACKED;
+    }
+
+    static boolean isDarkTheme() {
+        return isDarkTheme;
+    }
+
+    static int getCornerDp() {
+        return CORNER_DP;
     }
 
     /**
@@ -305,6 +404,7 @@ public final class RoundedPostCardsPatch {
             return modifier;
         }
 
+        pendingStackedCard = null;
         try {
             Object outer = modifier;
             if (SPACING_DP > 0) {
@@ -320,6 +420,9 @@ public final class RoundedPostCardsPatch {
             }
 
             final StackedCard card = new StackedCard();
+            if (CARD_STYLE == CardStyle.AMBIENT) {
+                pendingStackedCard = card;
+            }
             // The position is measured outside the graphics layer, so the layer transform does not change it.
             outer = ((CardModifier) outer).patch_onGloballyPositioned(card);
             outer = ((CardModifier) outer).patch_graphicsLayer(new StackLayerBlock(card));
@@ -399,6 +502,8 @@ public final class RoundedPostCardsPatch {
             return modifier;
         }
 
+        StackedCard stackedCard = pendingStackedCard;
+        pendingStackedCard = null;
         try {
             Object result = modifier;
             if (CARD_STYLE == CardStyle.GLASS) {
@@ -408,9 +513,31 @@ public final class RoundedPostCardsPatch {
             if (CORNER_DP > 0) {
                 result = ((Modifier) result).patch_clip(getShape());
             }
+            if (CARD_STYLE == CardStyle.AMBIENT) {
+                // Attach inside the clip so the inner glow is clipped cleanly and position
+                // tracking receives the card Box's inner coordinator for child media matching.
+                result = AmbientCardLight.attachCard(result, stackedCard);
+            }
             return result;
         } catch (Exception ex) {
             Logger.printException(() -> "clipCard failure", ex);
+            return modifier;
+        }
+    }
+
+    /**
+     * Injection point in Modifier.testTag (Reddit 2026.40.0). Tracks feed media bounds when
+     * the Ambient card style is active so each card samples its actual photo, video, or gallery.
+     */
+    public static Object trackTaggedModifier(Object modifier, @Nullable String tag) {
+        if (CARD_STYLE != CardStyle.AMBIENT || tag == null) {
+            return modifier;
+        }
+
+        try {
+            return AmbientCardLight.trackMediaIfTagged(modifier, tag);
+        } catch (Exception ex) {
+            Logger.printException(() -> "trackTaggedModifier failure", ex);
             return modifier;
         }
     }
@@ -451,7 +578,7 @@ public final class RoundedPostCardsPatch {
         }
 
         try {
-            Object list = applyPureBlackFeedBackground(modifier);
+            Object list = applyFeedBackground(modifier);
             if (!isStackFeedList) {
                 return list;
             }
@@ -476,19 +603,22 @@ public final class RoundedPostCardsPatch {
         }
 
         try {
-            return applyPureBlackFeedBackground(modifier);
+            return applyFeedBackground(modifier);
         } catch (Exception ex) {
             Logger.printException(() -> "getFeedGridModifier failure", ex);
             return modifier;
         }
     }
 
-    private static Object applyPureBlackFeedBackground(Object modifier) {
+    private static Object applyFeedBackground(Object modifier) {
         if (CARD_STYLE == CardStyle.DEFAULT) {
             return modifier;
         }
 
         getPureBlackState();
+        if (CARD_STYLE == CardStyle.AMBIENT) {
+            return AmbientCardLight.attachFeed(modifier);
+        }
         return ((Modifier) modifier).patch_drawWithContent(FeedBackgroundDraw.INSTANCE);
     }
 
@@ -578,20 +708,25 @@ public final class RoundedPostCardsPatch {
         }
     }
 
+    private static final long COMPOSE_BLACK = toComposeColor(Color.BLACK);
+
+    static void drawPureBlackIfActive(ContentDrawScope scope) {
+        if (isPureBlackBackgroundActive()) {
+            scope.patch_drawRoundRect(COMPOSE_BLACK, 0, scope.patch_getSize(), 0);
+        }
+    }
+
     /**
      * Paints a solid black background behind the feed when the active theme uses pure black
      * posts, covering the dark grey canvas that otherwise shows in the gaps between cards.
      */
     private static final class FeedBackgroundDraw implements Function1<ContentDrawScope, Object> {
         private static final FeedBackgroundDraw INSTANCE = new FeedBackgroundDraw();
-        private static final long COMPOSE_BLACK = toComposeColor(Color.BLACK);
 
         @Override
         public Object invoke(ContentDrawScope scope) {
             try {
-                if (isPureBlackBackgroundActive()) {
-                    scope.patch_drawRoundRect(COMPOSE_BLACK, 0, scope.patch_getSize(), 0);
-                }
+                drawPureBlackIfActive(scope);
             } catch (Exception ex) {
                 Logger.printException(() -> "FeedBackgroundDraw failure", ex);
             }
@@ -714,7 +849,7 @@ public final class RoundedPostCardsPatch {
      * A card of a feed with stacked cards. Gets the position of the card in the window.
      * The states are read by the graphics layer and draw blocks, so changing them redraws the card.
      */
-    private static final class StackedCard implements Function1<LayoutCoordinates, Object> {
+    static final class StackedCard implements Function1<LayoutCoordinates, Object> {
         /**
          * How far the card has left the top of the window, from 0 to 1.
          */
@@ -750,6 +885,10 @@ public final class RoundedPostCardsPatch {
         private float lastVisible = 1;
         private float lastShadow;
         private float lastDepth;
+
+        boolean isHidden() {
+            return lastVisible <= 0f;
+        }
 
         private static MutableState newFloatState(float value) {
             return (MutableState) ComposeUtils.newMutableState(value);
@@ -1184,14 +1323,19 @@ public final class RoundedPostCardsPatch {
      * Injection point.
      */
     public static void onMainActivityResumed(Activity activity) {
-        if (!STACKED) {
+        if (!STACKED && CARD_STYLE != CardStyle.AMBIENT) {
             return;
         }
 
         try {
-            Window window = activity.getWindow();
-            if (tapWindows.add(window)) {
-                WindowTouchInterceptor.install(window, new StackTapHandler(activity), null);
+            if (CARD_STYLE == CardStyle.AMBIENT) {
+                AmbientCardLight.onMainActivityResumed(activity);
+            }
+            if (STACKED) {
+                Window window = activity.getWindow();
+                if (tapWindows.add(window)) {
+                    WindowTouchInterceptor.install(window, new StackTapHandler(activity), null);
+                }
             }
         } catch (Exception ex) {
             Logger.printException(() -> "onMainActivityResumed failure", ex);

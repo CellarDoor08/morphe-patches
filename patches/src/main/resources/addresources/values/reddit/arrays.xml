@@ -35,11 +35,43 @@
         <item>@string/morphe_feed_cards_style_entry_default</item>
         <item>@string/morphe_feed_cards_style_entry_theme</item>
         <item>@string/morphe_feed_cards_style_entry_glass</item>
+        <item>@string/morphe_feed_cards_style_entry_ambient</item>
     </string-array>
     <string-array name="morphe_feed_cards_style_entry_values" translatable="false">
         <item>DEFAULT</item>
         <item>THEME</item>
         <item>GLASS</item>
+        <item>AMBIENT</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_area_entries">
+        <item>@string/morphe_feed_cards_ambient_area_entry_both</item>
+        <item>@string/morphe_feed_cards_ambient_area_entry_outside</item>
+        <item>@string/morphe_feed_cards_ambient_area_entry_inside</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_area_entry_values" translatable="false">
+        <item>BOTH</item>
+        <item>OUTSIDE</item>
+        <item>INSIDE</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_spread_entries">
+        <item>@string/morphe_feed_cards_ambient_spread_entry_narrow</item>
+        <item>@string/morphe_feed_cards_ambient_spread_entry_medium</item>
+        <item>@string/morphe_feed_cards_ambient_spread_entry_wide</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_spread_entry_values" translatable="false">
+        <item>NARROW</item>
+        <item>MEDIUM</item>
+        <item>WIDE</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_speed_entries">
+        <item>@string/morphe_feed_cards_ambient_speed_entry_slow</item>
+        <item>@string/morphe_feed_cards_ambient_speed_entry_medium</item>
+        <item>@string/morphe_feed_cards_ambient_speed_entry_fast</item>
+    </string-array>
+    <string-array name="morphe_feed_cards_ambient_speed_entry_values" translatable="false">
+        <item>SLOW</item>
+        <item>MEDIUM</item>
+        <item>FAST</item>
     </string-array>
 
     <!-- layout.tabletgrid.tabletGridFeedPatch -->
