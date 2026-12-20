@@ -23,6 +23,7 @@ import app.morphe.patches.reddit.misc.compose.modifierType
 import app.morphe.patches.reddit.misc.feed.feedHookPatch
 import app.morphe.patches.reddit.misc.settings.settingsPatch
 import app.morphe.patches.reddit.misc.version.is_2026_40_0_or_greater
+import app.morphe.patches.reddit.misc.version.is_2026_41_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_44_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_45_0_or_greater
 import app.morphe.patches.reddit.misc.version.versionCheckPatch
@@ -132,6 +133,11 @@ val roundedPostCardsPatch = patch(
                         "$EXTENSION_CLASS->setFeedListType(Ljava/lang/Enum;)V"
                 )
             }
+        }
+
+        // Only verified against Reddit 2026.40.0 for now; leave newer versions untouched.
+        if (!is_2026_41_0_or_greater) {
+            hookFeedGridBackground()
         }
 
         // endregion
@@ -271,5 +277,27 @@ val roundedPostCardsPatch = patch(
         )
 
         setExtensionIsPatchIncluded(EXTENSION_CLASS)
+    }
+}
+
+/**
+ * Wraps the staggered grid feed modifier so pure black themes also paint black in grid gaps.
+ */
+private fun hookFeedGridBackground() {
+    FeedStaggeredGridFingerprint.let {
+        it.method.apply {
+            val testTagCall = it.instructionMatches[FeedStaggeredGridFingerprint.TEST_TAG_CALL_MATCH].methodReference
+            val resultIndex = it.instructionMatches[FeedStaggeredGridFingerprint.MODIFIER_RESULT_MATCH].index
+            val modifierRegister = getInstruction<OneRegisterInstruction>(resultIndex).registerA
+
+            addInstructions(
+                resultIndex + 1,
+                """
+                    invoke-static/range { v$modifierRegister .. v$modifierRegister }, $EXTENSION_CLASS->getFeedGridModifier(Ljava/lang/Object;)Ljava/lang/Object;
+                    move-result-object v$modifierRegister
+                    check-cast v$modifierRegister, ${testTagCall.returnType}
+                """
+            )
+        }
     }
 }

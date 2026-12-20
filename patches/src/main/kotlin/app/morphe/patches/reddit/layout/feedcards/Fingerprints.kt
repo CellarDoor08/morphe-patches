@@ -103,6 +103,25 @@ internal object FeedLazyColumnFingerprint : Fingerprint(
 )
 
 /**
+ * Staggered grid of a feed (tablet grid feed and search), 2026.40.0.
+ */
+internal object FeedStaggeredGridFingerprint : Fingerprint(
+    filters = listOf(
+        string("feed_staggered_grid"),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("L", "Ljava/lang/String;"),
+            returnType = "L",
+            location = MatchAfterWithin(4)
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+    )
+) {
+    const val TEST_TAG_CALL_MATCH = 1
+    const val MODIFIER_RESULT_MATCH = 2
+}
+
+/**
  * Modifier.graphicsLayer(block).
  */
 internal object GraphicsLayerBlockFingerprint : Fingerprint(
