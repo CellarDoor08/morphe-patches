@@ -279,6 +279,28 @@ internal object LayoutCoordinatesSizeFingerprint : Fingerprint(
 )
 
 /**
+ * NodeCoordinator.localToWindow, which maps a root offset through
+ * AndroidComposeView.viewToWindowMatrix and returns it immediately. Verified on 2026.40.0.
+ */
+internal object LocalToWindowFingerprint : Fingerprint(
+    definingClass = "Landroidx/compose/ui/node/",
+    isStatic = false,
+    parameters = listOf("J"),
+    returnType = "J",
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "[F"),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("J", "[F"),
+            returnType = "J",
+            location = MatchAfterImmediately()
+        ),
+        opcode(Opcode.MOVE_RESULT_WIDE, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_WIDE, location = MatchAfterImmediately())
+    )
+)
+
+/**
  * Graphics layer block of Modifier.blur(), which creates a BlurEffect.
  */
 internal object BlurLayerBlockFingerprint : Fingerprint(

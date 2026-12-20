@@ -37,6 +37,8 @@ private const val CARD_MODIFIER_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/RoundedPostCardsPatch$CardModifier;"
 private const val LAYOUT_COORDINATES_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/RoundedPostCardsPatch$LayoutCoordinates;"
+private const val WINDOW_LAYOUT_COORDINATES_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/RoundedPostCardsPatch$WindowLayoutCoordinates;"
 private const val GRAPHICS_LAYER_SCOPE_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/RoundedPostCardsPatch$GraphicsLayerScope;"
 
@@ -137,7 +139,7 @@ val roundedPostCardsPatch = patch(
 
         // Only verified against Reddit 2026.40.0 for now; leave newer versions untouched.
         if (!is_2026_41_0_or_greater) {
-            hookFeedGridBackground()
+            hookFeedGridAndMediaTags()
         }
 
         // endregion
@@ -233,6 +235,19 @@ val roundedPostCardsPatch = patch(
                     "patch_getSize",
                     LayoutCoordinatesSizeFingerprint.originalMethod
                 )
+                if (!is_2026_41_0_or_greater) {
+                    val localToWindowName = LocalToWindowFingerprint.originalMethod.name
+                    val localToWindowMethod = methods.first { method ->
+                        method.name == localToWindowName &&
+                            method.parameterTypes == listOf("J") &&
+                            method.returnType == "J"
+                    }
+                    addPatchInterface(
+                        WINDOW_LAYOUT_COORDINATES_INTERFACE,
+                        "patch_localToWindow",
+                        localToWindowMethod
+                    )
+                }
             }
         }
 
@@ -281,23 +296,39 @@ val roundedPostCardsPatch = patch(
 }
 
 /**
- * Wraps the staggered grid feed modifier so pure black themes also paint black in grid gaps.
+ * Wraps the staggered grid feed modifier so pure black themes and ambient glows also draw in
+ * grid gaps, and hooks Modifier.testTag so ambient cards can locate their media bounds.
  */
-private fun hookFeedGridBackground() {
-    FeedStaggeredGridFingerprint.let {
-        it.method.apply {
-            val testTagCall = it.instructionMatches[FeedStaggeredGridFingerprint.TEST_TAG_CALL_MATCH].methodReference
-            val resultIndex = it.instructionMatches[FeedStaggeredGridFingerprint.MODIFIER_RESULT_MATCH].index
-            val modifierRegister = getInstruction<OneRegisterInstruction>(resultIndex).registerA
+private fun hookFeedGridAndMediaTags() {
+    val testTagCall = FeedStaggeredGridFingerprint
+        .instructionMatches[FeedStaggeredGridFingerprint.TEST_TAG_CALL_MATCH]
+        .methodReference
+    val resultIndex = FeedStaggeredGridFingerprint
+        .instructionMatches[FeedStaggeredGridFingerprint.MODIFIER_RESULT_MATCH]
+        .index
 
-            addInstructions(
-                resultIndex + 1,
-                """
-                    invoke-static/range { v$modifierRegister .. v$modifierRegister }, $EXTENSION_CLASS->getFeedGridModifier(Ljava/lang/Object;)Ljava/lang/Object;
-                    move-result-object v$modifierRegister
-                    check-cast v$modifierRegister, ${testTagCall.returnType}
-                """
-            )
-        }
+    FeedStaggeredGridFingerprint.method.apply {
+        val modifierRegister = getInstruction<OneRegisterInstruction>(resultIndex).registerA
+        addInstructions(
+            resultIndex + 1,
+            """
+                invoke-static/range { v$modifierRegister .. v$modifierRegister }, $EXTENSION_CLASS->getFeedGridModifier(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$modifierRegister
+                check-cast v$modifierRegister, ${testTagCall.returnType}
+            """
+        )
     }
+
+    mutableClassDefBy(testTagCall.definingClass).methods.first { method ->
+        method.name == testTagCall.name &&
+            method.parameterTypes == testTagCall.parameterTypes &&
+            method.returnType == testTagCall.returnType
+    }.addInstructions(
+        0,
+        """
+            invoke-static { p0, p1 }, $EXTENSION_CLASS->trackTaggedModifier(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+            move-result-object p0
+            check-cast p0, ${testTagCall.parameterTypes[0]}
+        """
+    )
 }

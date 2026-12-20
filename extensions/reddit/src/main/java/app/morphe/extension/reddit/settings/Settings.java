@@ -37,6 +37,10 @@ import app.morphe.extension.reddit.patches.PostSidePanelPatch.FeedDim;
 import app.morphe.extension.reddit.patches.PostSidePanelPatch.PanelWidth;
 import app.morphe.extension.reddit.patches.PrivateBrowsingModePatch.PrivateBrowsingMode;
 import app.morphe.extension.reddit.patches.QuickButtonsPatch.QuickButton;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientArea;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientSpeed;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientSpread;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientStyleAvailability;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.CardStyle;
 import app.morphe.extension.reddit.patches.SanitizeSharingLinksPatch.CustomShareLinkDomainAvailability;
 import app.morphe.extension.reddit.patches.SanitizeSharingLinksPatch.ShareLinkDomain;
@@ -105,6 +109,10 @@ public class Settings extends BaseSettings {
     public static final BooleanSetting SNAP_FEED_SCROLL = new BooleanSetting("morphe_snap_feed_scroll", FALSE);
     public static final BooleanSetting FEED_CARDS = new BooleanSetting("morphe_feed_cards", FALSE, true);
     public static final EnumSetting<CardStyle> FEED_CARDS_STYLE = new EnumSetting<>("morphe_feed_cards_style", CardStyle.DEFAULT, true, parent(FEED_CARDS));
+    public static final EnumSetting<AmbientArea> FEED_CARDS_AMBIENT_AREA = new EnumSetting<>("morphe_feed_cards_ambient_area", AmbientArea.BOTH, new AmbientStyleAvailability());
+    public static final IntegerSetting FEED_CARDS_AMBIENT_INTENSITY = new IntegerSetting("morphe_feed_cards_ambient_intensity", 60, false, new AmbientStyleAvailability());
+    public static final EnumSetting<AmbientSpread> FEED_CARDS_AMBIENT_SPREAD = new EnumSetting<>("morphe_feed_cards_ambient_spread", AmbientSpread.MEDIUM, new AmbientStyleAvailability());
+    public static final EnumSetting<AmbientSpeed> FEED_CARDS_AMBIENT_SPEED = new EnumSetting<>("morphe_feed_cards_ambient_speed", AmbientSpeed.MEDIUM, new AmbientStyleAvailability());
     public static final IntegerSetting FEED_CARDS_CORNER = new IntegerSetting("morphe_feed_cards_corner", 16, true, parent(FEED_CARDS));
     public static final IntegerSetting FEED_CARDS_SPACING = new IntegerSetting("morphe_feed_cards_spacing", 8, true, parent(FEED_CARDS));
     public static final BooleanSetting FEED_CARDS_STACKED = new BooleanSetting("morphe_feed_cards_stacked", FALSE, true, parent(FEED_CARDS));
@@ -353,6 +361,8 @@ public class Settings extends BaseSettings {
                 60, 100, 5, "%"));
         SeekBarPreference.register(new SeekBarConfig(POST_TEXT_IN_FEED_MAX_LINES,
                 1, 20, 1, ""));
+        SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_AMBIENT_INTENSITY,
+                10, 100, 5, "%"));
         SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_CORNER,
                 0, 28, 2, "dp"));
         SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_SPACING,
