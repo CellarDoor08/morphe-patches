@@ -331,6 +331,8 @@ Second \"item\" text"</string>
     <!-- layout.mediaheight.feedMediaMaxHeightPatch -->
     <string name="morphe_feed_media_max_height_title">Feed media max height</string>
     <string name="morphe_feed_media_max_height_summary">Maximum height of images, videos and galleries in the feed, as a multiple of their width. Taller media is cropped. 1.33 is Reddit\'s default</string>
+    <string name="morphe_feed_media_fit_title">Fit without cropping</string>
+    <string name="morphe_feed_media_fit_summary">Shows the full image or video in the feed instead of zooming in to fill the box. Adds blank space when shapes do not match, such as in mixed galleries</string>
 
     <!-- layout.mediaviewer.hideMediaViewerComponentsPatch -->
     <string name="morphe_hide_join_conversation_button_title">Hide See the conversation button</string>

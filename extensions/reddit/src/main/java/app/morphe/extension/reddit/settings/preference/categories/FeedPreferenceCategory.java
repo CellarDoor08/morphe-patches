@@ -275,6 +275,12 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.FEED_MEDIA_MAX_HEIGHT
             ));
+            if (FeedMediaMaxHeightPatch.isFitWithoutCroppingSupported()) {
+                addIndentedPreference(group, new BooleanSettingPreference(
+                        context,
+                        Settings.FEED_MEDIA_FIT
+                ));
+            }
         }
 
         if (ShowViewCountPatch.isPatchIncluded()) {
