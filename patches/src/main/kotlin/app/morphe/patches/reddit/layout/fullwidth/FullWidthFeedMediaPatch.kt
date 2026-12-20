@@ -7,6 +7,7 @@
 
 package app.morphe.patches.reddit.layout.fullwidth
 
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -14,12 +15,18 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.addPatchInterface
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.returnEarly
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.reddit.misc.settings.settingsPatch
 import app.morphe.patches.reddit.misc.version.is_2026_24_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_36_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_38_0_or_greater
+import app.morphe.patches.reddit.misc.version.is_2026_40_0_or_greater
+import app.morphe.patches.reddit.misc.version.is_2026_41_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_43_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_46_0_or_greater
 import app.morphe.patches.reddit.misc.version.is_2026_49_0_or_greater
@@ -61,6 +68,8 @@ val fullWidthFeedMediaPatch = patch(
         }
 
         // Find which boolean getter of the feed post style is 'mediaInsetEnabled'.
+        // On versions that support keeping rounded corners, side padding is stripped
+        // separately below so this flag only controls whether corners stay rounded.
         val styleClass = FeedPostStyleToStringFingerprint.classDef
         val insetGetterName = MediaInsetGetterFingerprint.method.name
 
@@ -73,7 +82,7 @@ val fullWidthFeedMediaPatch = patch(
                     addInstructions(
                         index,
                         """
-                            invoke-static { v$register }, $EXTENSION_CLASS->isMediaInsetEnabled(Z)Z
+                            invoke-static { v$register }, $EXTENSION_CLASS->isMediaShapeEnabled(Z)Z
                             move-result v$register
                         """
                     )
@@ -89,18 +98,13 @@ val fullWidthFeedMediaPatch = patch(
             FeedImageMaxHeightFingerprint,
             FeedVideoHeightFingerprint,
             FeedGalleryHeightFingerprint
-        ).forEach { fingerprint ->
-            fingerprint.method.apply {
-                val index = fingerprint.instructionMatches[1].index + 1
-                val register = getInstruction<OneRegisterInstruction>(index).registerA
-                addInstructions(
-                    index + 1,
-                    """
-                        invoke-static { v$register }, $EXTENSION_CLASS->getMediaInset(I)I
-                        move-result v$register
-                    """
-                )
-            }
+        ).forEach(Fingerprint::overrideMediaInset)
+
+        // Only verified against Reddit 2026.40.0 for now; leave other versions untouched.
+        // Runs before YouTubeVideoSectionContentFingerprint replaces the shared shape call
+        // that FeedGalleryInsetFingerprint references.
+        if (is_2026_40_0_or_greater && !is_2026_41_0_or_greater) {
+            splitMediaPaddingFromCorners()
         }
 
         // YouTube videos in the feed are inset by their own flag and padding.
@@ -171,7 +175,7 @@ val fullWidthFeedMediaPatch = patch(
             }
         }
 
-        // Images in the post details are inset by their own flag.
+        // Images in the post details (and modern feed image component) are inset by their own flag.
         val imageInsetField = PostImagePropsToStringFingerprint.instructionMatches.last().fieldReference
         PostImagePropsConstructorFingerprint.matchAll().forEach { match ->
             match.method.apply {
@@ -182,7 +186,7 @@ val fullWidthFeedMediaPatch = patch(
                     addInstructions(
                         index,
                         """
-                            invoke-static { v$register }, $EXTENSION_CLASS->isMediaInsetEnabled(Z)Z
+                            invoke-static { v$register }, $EXTENSION_CLASS->isMediaShapeEnabled(Z)Z
                             move-result v$register
                         """
                     )
@@ -267,16 +271,7 @@ val fullWidthFeedMediaPatch = patch(
                     )
 
                     // Used for both the size and the padding.
-                    findInstructionIndicesReversedOrThrow(postDetailHorizontalPaddingFilter()).forEach { index ->
-                        val register = getInstruction<OneRegisterInstruction>(index + 1).registerA
-                        addInstructions(
-                            index + 2,
-                            """
-                                invoke-static { v$register }, $EXTENSION_CLASS->getMediaSidePadding(F)F
-                                move-result v$register
-                            """
-                        )
-                    }
+                    overridePostDetailHorizontalPadding()
                 }
             }
         }
@@ -298,7 +293,7 @@ val fullWidthFeedMediaPatch = patch(
             postDetailGalleryFingerprint.method.addInstructions(
                 0,
                 """
-                    invoke-static/range { $insetRegister .. $insetRegister }, $EXTENSION_CLASS->isMediaInsetEnabled(Z)Z
+                    invoke-static/range { $insetRegister .. $insetRegister }, $EXTENSION_CLASS->isMediaShapeEnabled(Z)Z
                     move-result v0
                     move/16 $insetRegister, v0
                 """
@@ -307,4 +302,171 @@ val fullWidthFeedMediaPatch = patch(
 
         setExtensionIsPatchIncluded(EXTENSION_CLASS)
     }
+}
+
+/**
+ * Strips side padding and fixed inset widths directly at each media composable so that
+ * Reddit's combined inset flags can stay enabled to preserve rounded corners (and their
+ * thin outline) when the user turns on "Rounded corners".
+ *
+ * Media that was never inset (such as theater cards, search cards, and crosspost galleries)
+ * keeps its original flag and stays unrounded. Post detail videos already keep their shape
+ * because their padding and sizing are hooked separately.
+ */
+private fun splitMediaPaddingFromCorners() {
+    removePostImageSidePadding()
+    // Match FeedVideoInsetFingerprint before mutating FeedGalleryInsetFingerprint's method,
+    // because it references the Modifier.width call matched there.
+    removeFeedVideoInset()
+    removeFeedGalleryInset()
+    removePostDetailGallerySidePadding()
+    IsRoundedCornersSupportedFingerprint.method.returnEarly(true)
+}
+
+/**
+ * Removes horizontal padding from single images in the feed and post details, keeps feed
+ * image overlay badges aligned with the image edge, and zeroes the legacy image width inset.
+ */
+private fun removePostImageSidePadding() {
+    PostImageComponentPaddingFingerprint.let { fingerprint ->
+        fingerprint.method.apply {
+            val index = fingerprint.instructionMatches[PostImageComponentPaddingFingerprint.APPLY_INSET_MATCH].index
+            val register = getInstruction<TwoRegisterInstruction>(index).registerA
+            addInstructions(
+                index + 1,
+                """
+                    invoke-static { v$register }, $EXTENSION_CLASS->isMediaInsetEnabled(Z)Z
+                    move-result v$register
+                """
+            )
+        }
+    }
+
+    FeedImageOverlayPaddingFingerprint.let { fingerprint ->
+        val paddingIndex = fingerprint.instructionMatches[FeedImageOverlayPaddingFingerprint.PADDING_MATCH].index
+        fingerprint.method.overrideSidePaddingLiteral(paddingIndex)
+    }
+
+    LegacyFeedImageFingerprint.let { fingerprint ->
+        val insetIndex = fingerprint.instructionMatches[LegacyFeedImageFingerprint.INSET_DP_MATCH].index
+        fingerprint.method.overrideSidePaddingLiteral(insetIndex)
+    }
+}
+
+/**
+ * Keeps feed videos at full width with aspect-ratio sizing when full width media is enabled,
+ * while leaving their later rounded-corner and pinch-to-peek shape checks intact.
+ */
+private fun removeFeedVideoInset() {
+    FeedVideoInsetFingerprint.let { fingerprint ->
+        val matches = fingerprint.instructionMatches
+        val insetDpIndex = matches[FeedVideoInsetFingerprint.INSET_DP_MATCH].index
+        val insetWidthIndex = matches[FeedVideoInsetFingerprint.INSET_WIDTH_MATCH].index
+        val fullWidthBranchIndex = matches[FeedVideoInsetFingerprint.FULL_WIDTH_BRANCH_MATCH].index
+        val aspectRatioGuardIndex = matches[FeedVideoInsetFingerprint.ASPECT_RATIO_GUARD_MATCH].index
+
+        // Patch in reverse instruction order so earlier indices stay valid.
+        fingerprint.method.apply {
+            skipWhenFullWidth(fromIndex = aspectRatioGuardIndex, targetIndex = aspectRatioGuardIndex + 1)
+            skipWhenFullWidth(fromIndex = insetWidthIndex, targetIndex = fullWidthBranchIndex)
+            overrideSidePaddingLiteral(insetDpIndex)
+        }
+    }
+}
+
+/**
+ * Removes the 32dp height-calculation inset from feed gallery sections and skips the fixed
+ * inset width on the gallery composable while leaving its rounded-corner modifier intact.
+ */
+private fun removeFeedGalleryInset() {
+    listOf(
+        FeedGallerySectionContentFingerprint,
+        FeedGalleryWithFooterSectionContentFingerprint
+    ).forEach(Fingerprint::overrideMediaInset)
+
+    FeedGalleryInsetFingerprint.let { fingerprint ->
+        val matches = fingerprint.instructionMatches
+        val regularWidthIndex = matches[FeedGalleryInsetFingerprint.REGULAR_WIDTH_MATCH].index
+        val crosspostWidthIndex = matches[FeedGalleryInsetFingerprint.CROSSPOST_WIDTH_MATCH].index
+
+        // Each Modifier.width call writes back to the same modifier register via move-result-object.
+        // Patch in reverse instruction order so earlier indices stay valid.
+        fingerprint.method.apply {
+            skipWhenFullWidth(fromIndex = crosspostWidthIndex, targetIndex = crosspostWidthIndex + 2)
+            skipWhenFullWidth(fromIndex = regularWidthIndex, targetIndex = regularWidthIndex + 2)
+        }
+    }
+}
+
+/**
+ * Zeroes the horizontal padding used for both sizing and layout of post detail galleries,
+ * while leaving the gallery modifier lambda's rounded-corner call intact.
+ */
+private fun removePostDetailGallerySidePadding() {
+    PostDetailGalleryLegacyFingerprint.method.overridePostDetailHorizontalPadding()
+    PostDetailGalleryModifierFingerprint.method.overridePostDetailHorizontalPadding()
+}
+
+/**
+ * Passes the pixel result of a matched `32.dp.roundToPx()` inset conversion (from
+ * `mediaInsetFilters`) through `getMediaInset`.
+ */
+private fun Fingerprint.overrideMediaInset() {
+    method.apply {
+        val index = instructionMatches[1].index + 1
+        val register = getInstruction<OneRegisterInstruction>(index).registerA
+        addInstructions(
+            index + 1,
+            """
+                invoke-static { v$register }, $EXTENSION_CLASS->getMediaInset(I)I
+                move-result v$register
+            """
+        )
+    }
+}
+
+/**
+ * Passes the dp float constant loaded at [literalIndex] through `getMediaSidePadding`.
+ */
+private fun MutableMethod.overrideSidePaddingLiteral(literalIndex: Int) {
+    val register = getInstruction<OneRegisterInstruction>(literalIndex).registerA
+    addInstructions(
+        literalIndex + 1,
+        """
+            invoke-static { v$register }, $EXTENSION_CLASS->getMediaSidePadding(F)F
+            move-result v$register
+        """
+    )
+}
+
+/**
+ * Passes every `PostDetailStyle.HorizontalPadding.getSize()` result in this method through
+ * `getMediaSidePadding`.
+ */
+private fun MutableMethod.overridePostDetailHorizontalPadding() {
+    findInstructionIndicesReversedOrThrow(postDetailHorizontalPaddingFilter()).forEach { index ->
+        val register = getInstruction<OneRegisterInstruction>(index + 1).registerA
+        addInstructions(
+            index + 2,
+            """
+                invoke-static { v$register }, $EXTENSION_CLASS->getMediaSidePadding(F)F
+                move-result v$register
+            """
+        )
+    }
+}
+
+/**
+ * Jumps from [fromIndex] to [targetIndex] whenever full width feed media is enabled.
+ */
+private fun MutableMethod.skipWhenFullWidth(fromIndex: Int, targetIndex: Int) {
+    addInstructionsAtControlFlowLabel(
+        fromIndex,
+        """
+            invoke-static { }, $EXTENSION_CLASS->isFullWidthEnabled()Z
+            move-result t0
+            if-nez t0, :skip_inset
+        """,
+        ExternalLabel("skip_inset", getInstruction(targetIndex))
+    )
 }

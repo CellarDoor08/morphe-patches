@@ -218,6 +218,12 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.FULL_WIDTH_FEED_MEDIA
             ));
+            if (FullWidthFeedMediaPatch.isRoundedCornersSupported()) {
+                addIndentedPreference(group, new BooleanSettingPreference(
+                        context,
+                        Settings.FULL_WIDTH_FEED_MEDIA_ROUNDED_CORNERS
+                ));
+            }
         }
 
         if (RoundedPostCardsPatch.isPatchIncluded()) {
