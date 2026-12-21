@@ -230,8 +230,9 @@ public final class OneCardFeedPatch {
     private static final float GLOW_TIGHT_GAP_DP = 4f;
     private static final float FLEX_VERTICAL_PAD_DP = 10f;
     private static final float FLEX_COMPACT_VERTICAL_PAD_DP = 4f;
-    private static final float TEXT_CARD_INNER_SIDE_PAD_DP = 12f;
-    private static final float TEXT_CARD_INNER_VERTICAL_PAD_DP = 16f;
+    private static final float CARD_HERO_INNER_VERTICAL_PAD_DP = 16f;
+    private static final float LINK_CARD_INNER_VERTICAL_PAD_DP = 14f;
+    private static final float CARD_HERO_COMPACT_VERTICAL_PAD_DP = 8f;
     private static final float BOTTOM_GROUP_GAP_DP = 8f;
     private static final float HERO_GROUP_GAP_DP = 6f;
 
@@ -1004,42 +1005,37 @@ public final class OneCardFeedPatch {
         }
         try {
             PageMetrics metrics = getPageMetrics();
-            final int commentReserveDp = computeCommentReserveDp(info, metrics);
-            final int minCommentReserveDp = commentReserveDp > 0
-                    ? Math.round(OneCardTopComment.MIN_CARD_HEIGHT_DP + getCommentExtraGapDp(info))
-                    : 0;
-            return new BalancedArrangement(
-                    info.heroStart, info.heroEnd, metrics.compact, commentReserveDp, minCommentReserveDp);
+            OneCardTopComment.CommentPlan commentPlan = computeCommentPlan(info, metrics);
+            return new BalancedArrangement(info.heroStart, info.heroEnd, metrics.compact, commentPlan);
         } catch (Exception ex) {
             Logger.printException(() -> "OneCardFeedPatch getColumnArrangement failure", ex);
             return arrangement;
         }
     }
 
-    private static int computeCommentReserveDp(PostLayoutInfo info, PageMetrics metrics) {
+    private static OneCardTopComment.CommentPlan computeCommentPlan(PostLayoutInfo info, PageMetrics metrics) {
         if (metrics.compact || !info.isTopCommentEligible() || info.fullId == null) {
-            return 0;
+            return OneCardTopComment.CommentPlan.NONE;
         }
-        OneCardTopComment.TopComment comment = OneCardTopComment.getCached(info.fullId);
-        if (comment == null) {
-            return 0;
+        List<OneCardTopComment.TopComment> comments = OneCardTopComment.getCached(info.fullId);
+        if (comments.isEmpty()) {
+            return OneCardTopComment.CommentPlan.NONE;
         }
         final float density = getSafeDensity();
         final int widthPx = feedWidthPx > 0 ? feedWidthPx
                 : (windowWidthPx > 0 ? windowWidthPx : Resources.getSystem().getDisplayMetrics().widthPixels);
         final float cardWidthDp = widthPx / density - SIDE_MARGIN_DP * 2f;
-        final float estimatedDp = OneCardTopComment.estimateCardHeightDp(comment, cardWidthDp, density);
-        if (estimatedDp <= 0f) {
-            return 0;
-        }
-        return Math.round(estimatedDp + getCommentExtraGapDp(info));
+        return OneCardTopComment.estimatePlanDp(comments, cardWidthDp, getCommentExtraGapDp(info), density);
     }
 
     private static float getCommentExtraGapDp(PostLayoutInfo info) {
-        // Text-only hero boxes already include (glowSpread + 14dp) bottom padding.
-        return info.isTextOnly()
-                ? OneCardTopComment.GAP_BELOW_DP
-                : OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP;
+        // Card-hero boxes already include (glowSpread + GLOW_BOTTOM_GAP_DP) bottom padding, so only
+        // reserve the extra margin above the first comment card plus the gap below the last one.
+        if (info.isCardHero) {
+            final float extraAbove = Math.max(0f, OneCardTopComment.GAP_ABOVE_DP - GLOW_BOTTOM_GAP_DP);
+            return extraAbove + OneCardTopComment.GAP_BELOW_DP;
+        }
+        return OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP;
     }
 
     /**
@@ -1067,11 +1063,12 @@ public final class OneCardFeedPatch {
             if (section instanceof MediaSection) {
                 return buildMediaBoxModifier(modifier, section, metrics);
             }
+            // Check card-hero before FlexSection because LinkCardSection extends FlexSection.
+            if (info.isCardHero && isMiddleSection(section)) {
+                return buildCardHeroBoxModifier(modifier, section, info, metrics);
+            }
             if (section instanceof FlexSection) {
                 return buildFlexBoxModifier(modifier, metrics, trackCommentBounds);
-            }
-            if (info.isTextOnly() && isTextHeroSection(section)) {
-                return buildTextHeroBoxModifier(modifier, section, info, metrics);
             }
             if (section instanceof FooterSection) {
                 return trackCommentBounds
@@ -1147,36 +1144,42 @@ public final class OneCardFeedPatch {
         return shape != null ? ((Modifier) result).patch_clip(shape) : result;
     }
 
-    private static Object buildTextHeroBoxModifier(Object modifier, Object section,
+    private static Object buildCardHeroBoxModifier(Object modifier, Object section,
                                                    PostLayoutInfo info, PageMetrics metrics) {
-        final boolean isFirst = section == info.firstTextSection;
-        final boolean isLast = section == info.lastTextSection;
+        final boolean isFirst = section == info.firstCardSection;
+        final boolean isLast = section == info.lastCardSection;
+        final boolean isWeighted = section == info.weightedCardSection;
         final float spreadDp = computeEffectiveGlowSpreadDp(AmbientCardLight.getConfiguredSpreadDp(), metrics);
         final float outerTopGap = spreadDp + getGlowTopGapDp(metrics);
         final float outerBottomGap = spreadDp + getGlowBottomGapDp(metrics);
-        final float innerVPad = metrics.compact ? 8f : TEXT_CARD_INNER_VERTICAL_PAD_DP;
+        final float innerVPad = metrics.compact
+                ? CARD_HERO_COMPACT_VERTICAL_PAD_DP
+                : (section instanceof LinkCardSection
+                        ? LINK_CARD_INNER_VERTICAL_PAD_DP
+                        : CARD_HERO_INNER_VERTICAL_PAD_DP);
 
-        Object result = section instanceof BodyTextSection
-                ? applyWeight(modifier, 1f, false)
-                : modifier;
+        Object result = isWeighted ? applyWeight(modifier, 1f, false) : modifier;
         result = ((OneCardModifier) result).patch_fillMaxWidth();
+        // Align the outer edge with AmbientCardLight's [SIDE_MARGIN_DP, width - SIDE_MARGIN_DP]
+        // card rect; Reddit's own section padding supplies the inner horizontal breathing room.
+        result = ((Modifier) result).patch_padding(
+                SIDE_MARGIN_DP, isFirst ? outerTopGap : 0f,
+                SIDE_MARGIN_DP, isLast ? outerBottomGap : 0f);
+        // Track outside the inner padding so the rounded card rim wraps the whole padded box
+        // while Column guarantees the glow never overlaps the header, top comments, or action bar.
+        result = AmbientCardLight.trackOneCardNode(result, AmbientCardLight.ONE_CARD_ROLE_TEXT);
+        Object outerClip = (isFirst && isLast) ? getHeroShape() : getRectShape();
+        if (outerClip != null) {
+            result = ((Modifier) result).patch_clip(outerClip);
+        }
         if (isFirst || isLast) {
             result = ((Modifier) result).patch_padding(
-                    0f, isFirst ? outerTopGap : 0f, 0f, isLast ? outerBottomGap : 0f);
-        }
-        // Track outside the inner padding so the rounded text card rim wraps the padded box
-        // while Column guarantees the glow never overlaps the header, top comment, or action bar.
-        result = AmbientCardLight.trackOneCardNode(result, AmbientCardLight.ONE_CARD_ROLE_TEXT);
-        result = ((Modifier) result).patch_padding(
-                TEXT_CARD_INNER_SIDE_PAD_DP,
-                isFirst ? innerVPad : 0f,
-                TEXT_CARD_INNER_SIDE_PAD_DP,
-                isLast ? innerVPad : 0f
-        );
-        if (section instanceof BodyTextSection) {
-            Object shape = getRectShape();
-            if (shape != null) {
-                result = ((Modifier) result).patch_clip(shape);
+                    0f, isFirst ? innerVPad : 0f, 0f, isLast ? innerVPad : 0f);
+            if (isWeighted) {
+                Object innerClip = getRectShape();
+                if (innerClip != null) {
+                    result = ((Modifier) result).patch_clip(innerClip);
+                }
             }
         }
         return result;
@@ -1294,10 +1297,12 @@ public final class OneCardFeedPatch {
         return null;
     }
 
-    private static boolean isTextHeroSection(Object section) {
-        return section instanceof TitleSection
-                || section instanceof FlairSection
-                || section instanceof BodyTextSection;
+    private static boolean isMiddleSection(Object section) {
+        return !(section instanceof HeaderSection) && !(section instanceof FooterSection);
+    }
+
+    private static boolean isSubstantiveTextSection(Object section) {
+        return section instanceof TitleSection || section instanceof BodyTextSection;
     }
 
     private static PostLayoutInfo analyzePost(List<Object> sections, @Nullable String fullId) {
@@ -1305,14 +1310,27 @@ public final class OneCardFeedPatch {
         int lastVisual = -1;
         int firstText = -1;
         int lastText = -1;
+        int firstMiddle = -1;
+        int lastMiddle = -1;
         boolean hasMedia = false;
         boolean hasNonLinkMedia = false;
         boolean hasMediaLink = false;
         boolean hasFlex = false;
         boolean hasLinkCard = false;
+        boolean hasNonLinkFlex = false;
+        boolean hasSubstantiveText = false;
+        boolean hasUnknownMiddle = false;
+        Object firstLinkCard = null;
+        Object firstBodyText = null;
 
         for (int i = 0; i < sections.size(); i++) {
             Object section = sections.get(i);
+            if (section == null || !isMiddleSection(section)) {
+                continue;
+            }
+            if (firstMiddle < 0) firstMiddle = i;
+            lastMiddle = i;
+
             if (section instanceof MediaSection) {
                 hasMedia = true;
                 if (section instanceof MediaLinkSection) {
@@ -1326,38 +1344,59 @@ public final class OneCardFeedPatch {
                 hasFlex = true;
                 if (section instanceof LinkCardSection) {
                     hasLinkCard = true;
+                    if (firstLinkCard == null) firstLinkCard = section;
+                } else {
+                    hasNonLinkFlex = true;
                 }
                 if (firstVisual < 0) firstVisual = i;
                 lastVisual = i;
-            } else if (isTextHeroSection(section)) {
+            } else if (isSubstantiveTextSection(section)) {
+                hasSubstantiveText = true;
+                if (section instanceof BodyTextSection && firstBodyText == null) {
+                    firstBodyText = section;
+                }
                 if (firstText < 0) firstText = i;
                 lastText = i;
+            } else if (section instanceof FlairSection) {
+                // Flairs belong inside the post's card, but a lone flair must never glow on its own.
+                if (firstText < 0) firstText = i;
+                lastText = i;
+            } else {
+                hasUnknownMiddle = true;
             }
         }
 
-        final boolean isLinkPost = (hasLinkCard && !hasMedia) || (hasMediaLink && !hasNonLinkMedia && !hasFlex);
+        final boolean hasSubstantiveCard = hasSubstantiveText || hasLinkCard || hasUnknownMiddle;
+        final boolean isCardHero = !hasMedia && !hasNonLinkFlex && hasSubstantiveCard && firstMiddle >= 0;
+        final boolean isTextOnly = !hasMedia && !hasFlex && !hasUnknownMiddle && hasSubstantiveText;
+        final boolean isLinkPost = (hasLinkCard && !hasMedia && !hasNonLinkFlex)
+                || (hasMediaLink && !hasNonLinkMedia && !hasFlex);
+
         final int heroStart;
         final int heroEnd;
-        if (isLinkPost && firstVisual >= 0) {
-            // Keep a web-link post's title, flair, and preview together so any spare vertical
-            // space stays in one clean band below it for the top-comment card.
+        if (isCardHero) {
+            heroStart = firstMiddle;
+            heroEnd = lastMiddle;
+        } else if (isLinkPost && firstVisual >= 0) {
+            // Keep a media-link post's preview, title, and flair together so any spare vertical
+            // space stays in one clean band below it for the top-comment cards.
             heroStart = firstText >= 0 ? Math.min(firstVisual, firstText) : firstVisual;
             heroEnd = lastText >= 0 ? Math.max(lastVisual, lastText) : lastVisual;
         } else if (firstVisual >= 0) {
             heroStart = firstVisual;
             heroEnd = lastVisual;
-        } else if (firstText >= 0) {
-            heroStart = firstText;
-            heroEnd = lastText;
         } else {
             heroStart = -1;
             heroEnd = -1;
         }
 
-        Object firstTextObj = firstText >= 0 ? sections.get(firstText) : null;
-        Object lastTextObj = lastText >= 0 ? sections.get(lastText) : null;
-        return new PostLayoutInfo(fullId, hasMedia, hasFlex, isLinkPost,
-                heroStart, heroEnd, firstTextObj, lastTextObj);
+        final Object firstCard = isCardHero ? sections.get(firstMiddle) : null;
+        final Object lastCard = isCardHero ? sections.get(lastMiddle) : null;
+        // Weight at most one section inside the card so Compose never splits maxHeight 50/50
+        // between a link card and a short caption (already capped to CAPTION_MAX_LINES).
+        final Object weightedCard = hasLinkCard ? firstLinkCard : firstBodyText;
+        return new PostLayoutInfo(fullId, hasMedia, hasFlex, isCardHero, isTextOnly, isLinkPost,
+                heroStart, heroEnd, firstCard, lastCard, weightedCard);
     }
 
     private static final class PostLayoutInfo {
@@ -1365,33 +1404,38 @@ public final class OneCardFeedPatch {
         final String fullId;
         final boolean hasMedia;
         final boolean hasFlex;
+        final boolean isCardHero;
+        final boolean isTextOnly;
         final boolean isLinkPost;
         final int heroStart;
         final int heroEnd;
         @Nullable
-        final Object firstTextSection;
+        final Object firstCardSection;
         @Nullable
-        final Object lastTextSection;
+        final Object lastCardSection;
+        @Nullable
+        final Object weightedCardSection;
 
-        PostLayoutInfo(@Nullable String fullId, boolean hasMedia, boolean hasFlex, boolean isLinkPost,
+        PostLayoutInfo(@Nullable String fullId, boolean hasMedia, boolean hasFlex,
+                       boolean isCardHero, boolean isTextOnly, boolean isLinkPost,
                        int heroStart, int heroEnd,
-                       @Nullable Object firstTextSection, @Nullable Object lastTextSection) {
+                       @Nullable Object firstCardSection, @Nullable Object lastCardSection,
+                       @Nullable Object weightedCardSection) {
             this.fullId = fullId;
             this.hasMedia = hasMedia;
             this.hasFlex = hasFlex;
+            this.isCardHero = isCardHero;
+            this.isTextOnly = isTextOnly;
             this.isLinkPost = isLinkPost;
             this.heroStart = heroStart;
             this.heroEnd = heroEnd;
-            this.firstTextSection = firstTextSection;
-            this.lastTextSection = lastTextSection;
-        }
-
-        boolean isTextOnly() {
-            return !hasMedia && !hasFlex && firstTextSection != null;
+            this.firstCardSection = firstCardSection;
+            this.lastCardSection = lastCardSection;
+            this.weightedCardSection = weightedCardSection;
         }
 
         boolean isTopCommentEligible() {
-            return isTextOnly() || isLinkPost;
+            return isTextOnly || isLinkPost;
         }
     }
 
@@ -1918,31 +1962,32 @@ public final class OneCardFeedPatch {
         private final int heroStart;
         private final int heroEnd;
         private final boolean compact;
-        private final int commentReserveDp;
-        private final int minCommentReserveDp;
+        private final OneCardTopComment.CommentPlan commentPlan;
 
         BalancedArrangement(int heroStart, int heroEnd, boolean compact,
-                            int commentReserveDp, int minCommentReserveDp) {
+                            OneCardTopComment.CommentPlan commentPlan) {
             this.heroStart = heroStart;
             this.heroEnd = heroEnd;
             this.compact = compact;
-            this.commentReserveDp = commentReserveDp;
-            this.minCommentReserveDp = minCommentReserveDp;
+            this.commentPlan = commentPlan;
         }
 
         public void arrange(int totalSize, int[] sizes, int[] outPositions) {
             final float density = getSafeDensity();
             final int bottomGap = Math.round((compact ? 3f : BOTTOM_GROUP_GAP_DP) * density);
             final int heroGap = Math.round((compact ? 2f : HERO_GROUP_GAP_DP) * density);
-            final int commentReservePx = Math.round(commentReserveDp * density);
-            final int minCommentReservePx = Math.round(minCommentReserveDp * density);
+            final int oneCardPx = Math.round(commentPlan.oneCardDp() * density);
+            final int minOneCardPx = Math.round(commentPlan.minOneCardDp() * density);
+            final int twoCardPx = Math.round(commentPlan.twoCardDp() * density);
+            final int minTwoCardPx = Math.round(commentPlan.minTwoCardDp() * density);
             arrangeBalanced(totalSize, sizes, outPositions, heroStart, heroEnd,
-                    bottomGap, heroGap, commentReservePx, minCommentReservePx);
+                    bottomGap, heroGap, oneCardPx, minOneCardPx, twoCardPx, minTwoCardPx);
         }
 
         static void arrangeBalanced(int totalSize, int[] sizes, int[] outPositions,
                                     int heroStart, int heroEnd, int desiredBottomGap, int desiredHeroGap,
-                                    int commentReservePx, int minCommentReservePx) {
+                                    int oneCardReservePx, int minOneCardReservePx,
+                                    int twoCardReservePx, int minTwoCardReservePx) {
             final int count = sizes.length;
             if (count == 0) {
                 return;
@@ -2006,22 +2051,34 @@ public final class OneCardFeedPatch {
                 }
             }
 
-            // Center the hero group (paired with the top-comment card when it fits) in the middle.
+            // Center the hero group (paired with 0, 1, or 2 top-comment cards) in the middle.
             int heroHeight = heroGaps * heroGap;
             for (int i = heroStart; i <= heroEnd; i++) {
                 heroHeight += sizes[i];
             }
             final int middleSpace = Math.max(0, bottomStart - topEnd);
             final int freeForComment = Math.max(0, middleSpace - heroHeight);
-            final int reservedComment = commentReservePx > 0 && freeForComment >= minCommentReservePx
-                    ? Math.min(commentReservePx, freeForComment)
-                    : 0;
+            final int reservedComment = chooseCommentReservePx(
+                    freeForComment, oneCardReservePx, minOneCardReservePx,
+                    twoCardReservePx, minTwoCardReservePx);
             final int pairHeight = heroHeight + reservedComment;
             int heroY = topEnd + Math.max(0, (middleSpace - pairHeight) / 2);
             for (int i = heroStart; i <= heroEnd; i++) {
                 outPositions[i] = heroY;
                 heroY += sizes[i] + heroGap;
             }
+        }
+
+        private static int chooseCommentReservePx(int freeForComment,
+                                                  int oneCardReservePx, int minOneCardReservePx,
+                                                  int twoCardReservePx, int minTwoCardReservePx) {
+            if (twoCardReservePx > 0 && freeForComment >= minTwoCardReservePx) {
+                return Math.min(twoCardReservePx, freeForComment);
+            }
+            if (oneCardReservePx > 0 && freeForComment >= minOneCardReservePx) {
+                return Math.min(oneCardReservePx, freeForComment);
+            }
+            return 0;
         }
 
         @Override
@@ -2031,8 +2088,7 @@ public final class OneCardFeedPatch {
             return heroStart == that.heroStart
                     && heroEnd == that.heroEnd
                     && compact == that.compact
-                    && commentReserveDp == that.commentReserveDp
-                    && minCommentReserveDp == that.minCommentReserveDp;
+                    && commentPlan.equals(that.commentPlan);
         }
 
         @Override
@@ -2040,8 +2096,7 @@ public final class OneCardFeedPatch {
             int result = heroStart;
             result = 31 * result + heroEnd;
             result = 31 * result + (compact ? 1 : 0);
-            result = 31 * result + commentReserveDp;
-            result = 31 * result + minCommentReserveDp;
+            result = 31 * result + commentPlan.hashCode();
             return result;
         }
     }

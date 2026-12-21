@@ -375,7 +375,8 @@ private fun addPostSectionAndMediaAccess() {
         MetadataHeaderSectionToStringFingerprint,
         NewsFeedPostHeaderSectionToStringFingerprint,
         NewsProfileMetadataSectionToStringFingerprint,
-        IndicatorsSectionToStringFingerprint
+        IndicatorsSectionToStringFingerprint,
+        RichTextRecommendationContextSectionToStringFingerprint
     ).forEach { it.classDef.interfaces.add(HEADER_SECTION_INTERFACE) }
 
     FeedPostTitleSectionToStringFingerprint.classDef.interfaces.add(TITLE_SECTION_INTERFACE)
@@ -386,15 +387,26 @@ private fun addPostSectionAndMediaAccess() {
 
     listOf(
         FeedPostScoreActionBarSectionToStringFingerprint,
-        FeedPostScoreActionBarRedesignSectionToStringFingerprint
+        FeedPostScoreActionBarRedesignSectionToStringFingerprint,
+        PostMetricSectionToStringFingerprint,
+        ModeratorActionSectionToStringFingerprint,
+        ReminderStatusBarSectionToStringFingerprint
     ).forEach { it.classDef.interfaces.add(FOOTER_SECTION_INTERFACE) }
     FeedPostAwardsBarSectionToStringFingerprint.classDef.interfaces.add(AWARDS_SECTION_INTERFACE)
 
-    LinkPreviewCardSectionToStringFingerprint.classDef.interfaces.add(LINK_CARD_SECTION_INTERFACE)
+    listOf(
+        LinkPreviewCardSectionToStringFingerprint,
+        PostTitleWithThumbnailSectionToStringFingerprint,
+        TitleWithLinkedPreviewSectionToStringFingerprint,
+        TitleWithThumbnailCollapsedSectionToStringFingerprint
+    ).forEach { it.classDef.interfaces.add(LINK_CARD_SECTION_INTERFACE) }
+
     listOf(
         CrosspostSectionToStringFingerprint,
         PollSectionToStringFingerprint,
-        FeedGalleryWithFooterSectionContentFingerprint
+        FeedGalleryWithFooterSectionContentFingerprint,
+        CustomPostSectionToStringFingerprint,
+        ChromelessCustomPostSectionToStringFingerprint
     ).forEach { it.classDef.interfaces.add(FLEX_SECTION_INTERFACE) }
 }
 
