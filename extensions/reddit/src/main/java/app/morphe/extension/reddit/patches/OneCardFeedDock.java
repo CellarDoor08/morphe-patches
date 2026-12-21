@@ -229,6 +229,7 @@ final class OneCardFeedDock {
         if (overlay.dockBar.getVisibility() != target) {
             overlay.dockBar.setVisibility(target);
         }
+        overlay.syncBottomScrimVisibility();
     }
 
     @ColorInt
@@ -274,6 +275,7 @@ final class OneCardFeedDock {
 
     private static final class Overlay extends FrameLayout {
         final FrameLayout dockBar;
+        private final View bottomScrim;
         private final StepButton prevButton;
         private final StepButton nextButton;
         private final ProgressDotsView dotsView;
@@ -286,6 +288,13 @@ final class OneCardFeedDock {
         Overlay(Context context) {
             super(context);
             setTag(OVERLAY_TAG);
+
+            // Covers the thin gesture-bar strip below dockBar while the bottom nav bar is hidden
+            // so the next post can never peek through. Touches still pass straight through it.
+            bottomScrim = new View(context);
+            bottomScrim.setVisibility(GONE);
+            addView(bottomScrim, new LayoutParams(
+                    LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
 
             dockBar = new FrameLayout(context);
             dockBar.setPadding(Dim.dp8, 0, Dim.dp8, 0);
@@ -403,11 +412,25 @@ final class OneCardFeedDock {
             final int foreground = isDark ? Color.WHITE : 0xFF14161A;
 
             // Pure AMOLED black in dark themes, matching the Minimal preset.
-            dockBar.setBackgroundColor(isDark ? Color.BLACK : bg);
+            final int surfaceColor = isDark ? Color.BLACK : bg;
+            dockBar.setBackgroundColor(surfaceColor);
+            bottomScrim.setBackgroundColor(surfaceColor);
             prevButton.applyForeground(foreground);
             nextButton.applyForeground(foreground);
             dotsView.setInactiveColor(withAlpha(foreground, INACTIVE_DOT_ALPHA));
             counterView.setTextColor(withAlpha(foreground, COUNTER_ALPHA));
+        }
+
+        void syncBottomScrimVisibility() {
+            final ViewGroup.LayoutParams scrimParams = bottomScrim.getLayoutParams();
+            final boolean showScrim = dockBar.getVisibility() == VISIBLE
+                    && OneCardFeedPatch.isNavBarHidden()
+                    && !GlassNavigationBarPatch.isSideRailLayout()
+                    && scrimParams != null && scrimParams.height > 0;
+            final int target = showScrim ? VISIBLE : GONE;
+            if (bottomScrim.getVisibility() != target) {
+                bottomScrim.setVisibility(target);
+            }
         }
 
         void renderState(int index, int total, @ColorInt int accent) {
@@ -517,6 +540,21 @@ final class OneCardFeedDock {
                     dockBar.setTranslationY(0f);
                 }
             }
+
+            final int scrimHeight = Math.max(0, bottomMargin);
+            final LayoutParams scrimParams = (LayoutParams) bottomScrim.getLayoutParams();
+            if (scrimParams.height != scrimHeight
+                    || scrimParams.leftMargin != leftMargin
+                    || scrimParams.rightMargin != rightMargin) {
+                scrimParams.height = scrimHeight;
+                scrimParams.leftMargin = leftMargin;
+                scrimParams.rightMargin = rightMargin;
+                bottomScrim.setLayoutParams(scrimParams);
+                if (isInLayout()) {
+                    post(bottomScrim::requestLayout);
+                }
+            }
+            syncBottomScrimVisibility();
 
             if (rootWidth > 0 && rootHeight > 0) {
                 final int dockTopInWindow = overlayBottom - bottomMargin - dockHeightPx;

@@ -119,6 +119,8 @@ private const val FLEX_SECTION_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$FlexSection;"
 private const val LINK_CARD_SECTION_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$LinkCardSection;"
+private const val SECTION_WRAPPER_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$SectionWrapper;"
 private const val VOTE_STATE_ACCESS_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$VoteStateAccess;"
 
@@ -408,6 +410,14 @@ private fun addPostSectionAndMediaAccess() {
         CustomPostSectionToStringFingerprint,
         ChromelessCustomPostSectionToStringFingerprint
     ).forEach { it.classDef.interfaces.add(FLEX_SECTION_INTERFACE) }
+
+    QsfTrackedSectionConstructorFingerprint.let {
+        it.classDef.addPatchInterface(
+            SECTION_WRAPPER_INTERFACE,
+            "patch_getWrappedSection",
+            it.instructionMatches[0].fieldReference
+        )
+    }
 }
 
 /**

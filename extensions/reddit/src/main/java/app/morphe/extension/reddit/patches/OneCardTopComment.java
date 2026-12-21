@@ -155,8 +155,8 @@ public final class OneCardTopComment {
             "dbf0d56d3f416e9c586c7ef7096d1467d0625d11626fd30c2295b98fd95a81ba";
     private static final String OAUTH_COMMENTS_PREFIX = "https://oauth.reddit.com/comments/";
     private static final String PUBLIC_COMMENTS_PREFIX = "https://www.reddit.com/comments/";
-    private static final String REST_QUERY = "?sort=top&limit=8&depth=1&raw_json=1";
-    private static final int FETCH_COMMENT_COUNT = 8;
+    private static final String REST_QUERY = "?sort=top&limit=15&depth=1&raw_json=1";
+    private static final int FETCH_COMMENT_COUNT = 15;
     private static final int CONNECT_TIMEOUT_MS = 5_000;
     private static final int READ_TIMEOUT_MS = 6_000;
     private static final int MAX_RESPONSE_BYTES = 512 * 1024;
@@ -379,6 +379,7 @@ public final class OneCardTopComment {
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("X-APOLLO-OPERATION-NAME", GQL_OPERATION_NAME);
             connection.setRequestProperty("X-APOLLO-OPERATION-ID", GQL_OPERATION_HASH);
+            connection.setRequestProperty("X-Reddit-Direction", "graphql-go");
 
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(payload);
@@ -493,13 +494,18 @@ public final class OneCardTopComment {
         }
         JSONArray trees = forest.optJSONArray("trees");
         if (trees == null) {
-            return FetchResult.EMPTY;
+            return root.has("errors") ? FetchResult.FAILED : FetchResult.EMPTY;
         }
 
         List<TopComment> found = new ArrayList<>(MAX_COMMENTS);
+        boolean sawReply = false;
         for (int i = 0; i < trees.length(); i++) {
             JSONObject tree = trees.optJSONObject(i);
-            if (tree == null || tree.optInt("depth", 0) != 0) {
+            if (tree == null) {
+                continue;
+            }
+            if (tree.optInt("depth", 0) != 0) {
+                sawReply = true;
                 continue;
             }
             JSONObject node = tree.optJSONObject("node");
@@ -534,7 +540,17 @@ public final class OneCardTopComment {
                 }
             }
         }
-        return found.isEmpty() ? FetchResult.EMPTY : FetchResult.found(found);
+        if (!found.isEmpty()) {
+            return FetchResult.found(found);
+        }
+        JSONObject pageInfo = forest.optJSONObject("pageInfo");
+        final boolean hasMore = pageInfo != null && pageInfo.optBoolean("hasNextPage");
+        // If a stickied bot thread's replies filled the batch (or more pages exist), let the REST
+        // fallback fetch top-level comments directly instead of caching an empty result.
+        if ((sawReply || hasMore || root.has("errors")) && post.optInt("commentCount", 0) > 1) {
+            return FetchResult.FAILED;
+        }
+        return FetchResult.EMPTY;
     }
 
     private static FetchResult parseRestResponse(String json) throws JSONException {

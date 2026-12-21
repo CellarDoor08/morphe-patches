@@ -186,6 +186,15 @@ public final class OneCardFeedPatch {
     }
 
     /**
+     * Added to Reddit's QSF tracking wrapper section so wrapped headers, links, media, and footers
+     * are classified by their real inner section type.
+     */
+    public interface SectionWrapper {
+        @Nullable
+        Object patch_getWrappedSection();
+    }
+
+    /**
      * Added to ActionBarVoteState so One Card feed vote groups can be recognized across
      * independent recompositions without affecting post detail, comments, or the media viewer.
      */
@@ -210,6 +219,7 @@ public final class OneCardFeedPatch {
     private static final float TIGHT_PAGE_HEIGHT_DP = 260f;
     private static final float FALLBACK_TOP_BAR_DP = 56f;
     private static final float HIDDEN_NAV_CLEARANCE_DP = 6f;
+    private static final float BOTTOM_RESERVE_CUSHION_DP = 4f;
     private static final float MIN_FEED_HEIGHT_FRACTION = 0.4f;
     private static final float METRIC_CHANGE_EPSILON_DP = 1f;
 
@@ -308,7 +318,8 @@ public final class OneCardFeedPatch {
     private static float feedTopInWindowPx;
     private static int feedWidthPx;
     private static int feedHeightPx;
-    private static float lastContentOffsetTopDp = -1f;
+    private static float lastEdgeToEdgeOffsetTopDp = -1f;
+    private static boolean pendingRealignAfterBounds;
     private static PageMetrics cachedMetrics = new PageMetrics(560f, 120f, false, false);
 
     // Per-post-unit handshake with RoundedPostCardsPatch (strictly consecutive on main thread).
@@ -554,6 +565,7 @@ public final class OneCardFeedPatch {
             // Never leave the user without a navigation bar on non-feed tabs.
             setNavBarHidden(false);
         }
+        recomputePageMetrics(true);
         OneCardFeedDock.updateVisibility();
         scheduleDockRefresh();
     }
@@ -577,9 +589,15 @@ public final class OneCardFeedPatch {
         if (!isEnabled()) {
             return;
         }
-        String fullId = OneCardTopComment.normalizeFullId(postKey);
-        focusedPostKey = fullId;
-        if (fullId != null && !cachedMetrics.compact && topCommentEligiblePosts.contains(fullId)) {
+        focusedPostKey = OneCardTopComment.normalizeFullId(postKey);
+        if (!getPageMetrics().compact) {
+            requestFocusedTopCommentIfEligible();
+        }
+    }
+
+    private static void requestFocusedTopCommentIfEligible() {
+        String fullId = focusedPostKey;
+        if (fullId != null && topCommentEligiblePosts.contains(fullId)) {
             OneCardTopComment.requestIfNeeded(fullId);
         }
     }
@@ -716,6 +734,7 @@ public final class OneCardFeedPatch {
             // Reset stale feed bounds until the rotated/folded LazyColumn reports its new size.
             feedWidthPx = 0;
             feedHeightPx = 0;
+            pendingRealignAfterBounds = true;
         }
         recomputePageMetrics(true);
         if (sizeChanged) {
@@ -749,6 +768,10 @@ public final class OneCardFeedPatch {
             OneCardFeedDock.onFeedHorizontalBoundsChanged(Math.round(leftPx), widthPx);
         }
         recomputePageMetrics(true);
+        if (pendingRealignAfterBounds) {
+            pendingRealignAfterBounds = false;
+            scheduleRealign();
+        }
     }
 
     private static PageMetrics getPageMetrics() {
@@ -778,31 +801,42 @@ public final class OneCardFeedPatch {
             dockTop = winH - systemBottomPx - (navDp + dockDp) * density;
         }
 
-        PageMetrics next = computePageMetrics(feedTop, feedHeight, topOffsetPx, dockTop, density);
+        PageMetrics next = computePageMetrics(feedTop, feedHeight, topOffsetPx, dockTop, winH, density);
         final boolean changed = Math.abs(next.pageHeightDp - cachedMetrics.pageHeightDp) >= METRIC_CHANGE_EPSILON_DP
                 || Math.abs(next.bottomReserveDp - cachedMetrics.bottomReserveDp) >= METRIC_CHANGE_EPSILON_DP;
         if (changed) {
             cachedMetrics = next;
             if (notifyIfChanged) {
                 postLayoutBump();
+                AmbientCardLight.requestRedraw();
+                if (!next.compact) {
+                    requestFocusedTopCommentIfEligible();
+                }
             }
         }
     }
 
     /**
      * Computes the exact visible post height and the pure-black bottom reserve that sits behind
-     * the Prev/Next dock and bottom navigation bar so the next post never peeks in.
+     * the Prev/Next dock and bottom navigation bar so the next post never peeks in — even if the
+     * top bar collapses or the post sits at {@code feedTopPx} with zero offset. Keeping
+     * {@code pageHeightDp + bottomReserveDp} independent of {@code dockTopPx} also prevents
+     * scroll jumps when the bottom navigation bar hides or reappears.
      */
     static PageMetrics computePageMetrics(float feedTopPx, float feedHeightPx,
-                                          float topOffsetPx, float dockTopPx, float density) {
+                                          float topOffsetPx, float dockTopPx,
+                                          float windowHeightPx, float density) {
         final float safeDensity = density > 0f ? density : 1f;
+        final float safeTopOffsetPx = Math.max(0f, topOffsetPx);
         final float feedBottomPx = feedTopPx + Math.max(0f, feedHeightPx);
-        final float visibleTopPx = feedTopPx + Math.max(0f, topOffsetPx);
+        final float coverBottomPx = Math.max(feedBottomPx, windowHeightPx);
+        final float visibleTopPx = feedTopPx + safeTopOffsetPx;
         final float usableBottomPx = Math.min(feedBottomPx, dockTopPx);
 
         final float rawPageDp = (usableBottomPx - visibleTopPx) / safeDensity;
         final float pageHeightDp = Math.max(MIN_PAGE_HEIGHT_DP, rawPageDp);
-        final float bottomReserveDp = Math.max(0f, (feedBottomPx - usableBottomPx) / safeDensity);
+        final float reservePx = Math.max(0f, coverBottomPx - usableBottomPx) + safeTopOffsetPx;
+        final float bottomReserveDp = reservePx / safeDensity + BOTTOM_RESERVE_CUSHION_DP;
         return new PageMetrics(
                 pageHeightDp,
                 bottomReserveDp,
@@ -812,29 +846,34 @@ public final class OneCardFeedPatch {
     }
 
     private static float resolveTopOffsetPx(float feedTopPx, float density) {
+        // Only edge-to-edge feeds draw behind the status/top bar; subreddit and custom feeds that
+        // already start below their header must not inherit the Home feed's cached offset.
+        final boolean edgeToEdge = feedTopPx <= systemTopPx + 4f * density;
         ActiveFeed active = findActiveFeed();
         if (active != null) {
-            if (active.contentOffsetTopDp >= 0f) {
-                lastContentOffsetTopDp = active.contentOffsetTopDp;
-            }
             final int viewportStart = active.state.patch_getViewportStart();
             final float fromPadding = Math.max(0, -viewportStart);
-            final float fromOffset = active.contentOffsetTopDp > 0f
-                    ? active.contentOffsetTopDp * density
-                    : 0f;
-            final float resolved = Math.max(fromPadding, fromOffset);
-            if (resolved > 0f || active.contentOffsetTopDp == 0f) {
-                return resolved;
+            if (active.contentOffsetTopDp >= 0f) {
+                if (edgeToEdge) {
+                    lastEdgeToEdgeOffsetTopDp = active.contentOffsetTopDp;
+                }
+                return Math.max(fromPadding, active.contentOffsetTopDp * density);
+            }
+            if (fromPadding > 0f) {
+                return fromPadding;
+            }
+            if (!edgeToEdge) {
+                return 0f;
             }
         }
-        if (lastContentOffsetTopDp >= 0f) {
-            return lastContentOffsetTopDp * density;
+        if (!edgeToEdge) {
+            return 0f;
         }
-        // Before the feed reports its offset, reserve the status bar and top app bar when edge-to-edge.
-        if (feedTopPx <= systemTopPx + 4f * density) {
-            return Math.max(0f, systemTopPx - feedTopPx) + FALLBACK_TOP_BAR_DP * density;
+        if (lastEdgeToEdgeOffsetTopDp >= 0f) {
+            return lastEdgeToEdgeOffsetTopDp * density;
         }
-        return 0f;
+        // Before an edge-to-edge feed reports its offset, reserve the status bar and top app bar.
+        return Math.max(0f, systemTopPx - feedTopPx) + FALLBACK_TOP_BAR_DP * density;
     }
 
     private static float getSafeDensity() {
@@ -955,7 +994,7 @@ public final class OneCardFeedPatch {
 
             final Boolean hasVisual = info.hasMedia || info.hasFlex;
             for (int i = 0; i < sections.size(); i++) {
-                Object section = sections.get(i);
+                Object section = unwrapSection(sections.get(i));
                 if (section instanceof TitleSection || section instanceof BodyTextSection) {
                     textSectionHasMedia.put(section, hasVisual);
                 }
@@ -1055,27 +1094,31 @@ public final class OneCardFeedPatch {
         try {
             PageMetrics metrics = getPageMetrics();
             final boolean trackCommentBounds = info.isTopCommentEligible();
-            if (section instanceof AwardsSection) {
+            final Object unwrapped = unwrapSection(section);
+            if (unwrapped instanceof AwardsSection) {
                 Object collapsed = ((OneCardModifier) modifier).patch_height(0f);
                 Object shape = getRectShape();
                 return shape != null ? ((Modifier) collapsed).patch_clip(shape) : collapsed;
             }
-            if (section instanceof MediaSection) {
-                return buildMediaBoxModifier(modifier, section, metrics);
+            if (unwrapped instanceof MediaSection) {
+                return buildMediaBoxModifier(modifier, unwrapped, metrics);
             }
             // Check card-hero before FlexSection because LinkCardSection extends FlexSection.
-            if (info.isCardHero && isMiddleSection(section)) {
-                return buildCardHeroBoxModifier(modifier, section, info, metrics);
+            if (info.isInCardHero(section, unwrapped)) {
+                return buildCardHeroBoxModifier(modifier, section, unwrapped, info, metrics);
             }
-            if (section instanceof FlexSection) {
+            if (info.afterFooterSections != null && info.afterFooterSections.contains(section)) {
+                return modifier;
+            }
+            if (unwrapped instanceof FlexSection) {
                 return buildFlexBoxModifier(modifier, metrics, trackCommentBounds);
             }
-            if (section instanceof FooterSection) {
+            if (unwrapped instanceof FooterSection) {
                 return trackCommentBounds
                         ? AmbientCardLight.trackOneCardNode(modifier, AmbientCardLight.ONE_CARD_ROLE_FOOTER)
                         : modifier;
             }
-            if (section instanceof TitleSection) {
+            if (unwrapped instanceof TitleSection) {
                 final float topPad = metrics.compact ? 2f : 4f;
                 Object result = ((OneCardModifier) modifier).patch_fillMaxWidth();
                 result = ((Modifier) result).patch_padding(0f, topPad, 0f, 0f);
@@ -1083,13 +1126,13 @@ public final class OneCardFeedPatch {
                         ? AmbientCardLight.trackOneCardNode(result, AmbientCardLight.ONE_CARD_ROLE_CONTENT)
                         : result;
             }
-            if (section instanceof BodyTextSection) {
+            if (unwrapped instanceof BodyTextSection) {
                 Object result = ((OneCardModifier) modifier).patch_fillMaxWidth();
                 return trackCommentBounds
                         ? AmbientCardLight.trackOneCardNode(result, AmbientCardLight.ONE_CARD_ROLE_CONTENT)
                         : result;
             }
-            if (section instanceof FlairSection && trackCommentBounds) {
+            if (unwrapped instanceof FlairSection && trackCommentBounds) {
                 return AmbientCardLight.trackOneCardNode(modifier, AmbientCardLight.ONE_CARD_ROLE_CONTENT);
             }
             return modifier;
@@ -1145,6 +1188,7 @@ public final class OneCardFeedPatch {
     }
 
     private static Object buildCardHeroBoxModifier(Object modifier, Object section,
+                                                   @Nullable Object unwrapped,
                                                    PostLayoutInfo info, PageMetrics metrics) {
         final boolean isFirst = section == info.firstCardSection;
         final boolean isLast = section == info.lastCardSection;
@@ -1154,7 +1198,7 @@ public final class OneCardFeedPatch {
         final float outerBottomGap = spreadDp + getGlowBottomGapDp(metrics);
         final float innerVPad = metrics.compact
                 ? CARD_HERO_COMPACT_VERTICAL_PAD_DP
-                : (section instanceof LinkCardSection
+                : (unwrapped instanceof LinkCardSection
                         ? LINK_CARD_INNER_VERTICAL_PAD_DP
                         : CARD_HERO_INNER_VERTICAL_PAD_DP);
 
@@ -1254,7 +1298,7 @@ public final class OneCardFeedPatch {
     static List<Object> reorderSections(List<Object> original) {
         int lastMediaIndex = -1;
         for (int i = 0; i < original.size(); i++) {
-            if (original.get(i) instanceof MediaSection) {
+            if (unwrapSection(original.get(i)) instanceof MediaSection) {
                 lastMediaIndex = i;
             }
         }
@@ -1267,13 +1311,14 @@ public final class OneCardFeedPatch {
         List<Object> others = new ArrayList<>(original.size());
         int insertAfter = -1;
         for (int i = 0; i < original.size(); i++) {
-            Object section = original.get(i);
+            Object raw = original.get(i);
+            Object section = unwrapSection(raw);
             if (section instanceof TitleSection) {
-                titles.add(section);
+                titles.add(raw);
             } else if (section instanceof FlairSection) {
-                flairs.add(section);
+                flairs.add(raw);
             } else {
-                others.add(section);
+                others.add(raw);
                 if (section instanceof MediaSection) {
                     insertAfter = others.size();
                 }
@@ -1297,12 +1342,27 @@ public final class OneCardFeedPatch {
         return null;
     }
 
-    private static boolean isMiddleSection(Object section) {
-        return !(section instanceof HeaderSection) && !(section instanceof FooterSection);
+    @Nullable
+    private static Object unwrapSection(@Nullable Object section) {
+        Object current = section;
+        for (int depth = 0; depth < 4 && current instanceof SectionWrapper wrapper; depth++) {
+            Object inner = wrapper.patch_getWrappedSection();
+            if (inner == null || inner == current) {
+                break;
+            }
+            current = inner;
+        }
+        return current;
     }
 
-    private static boolean isSubstantiveTextSection(Object section) {
+    private static boolean isSubstantiveTextSection(@Nullable Object section) {
         return section instanceof TitleSection || section instanceof BodyTextSection;
+    }
+
+    private static boolean isCardHeroSection(@Nullable Object section) {
+        return isSubstantiveTextSection(section)
+                || section instanceof FlairSection
+                || section instanceof LinkCardSection;
     }
 
     private static PostLayoutInfo analyzePost(List<Object> sections, @Nullable String fullId) {
@@ -1310,8 +1370,8 @@ public final class OneCardFeedPatch {
         int lastVisual = -1;
         int firstText = -1;
         int lastText = -1;
-        int firstMiddle = -1;
-        int lastMiddle = -1;
+        int firstCard = -1;
+        int lastCard = -1;
         boolean hasMedia = false;
         boolean hasNonLinkMedia = false;
         boolean hasMediaLink = false;
@@ -1319,17 +1379,34 @@ public final class OneCardFeedPatch {
         boolean hasLinkCard = false;
         boolean hasNonLinkFlex = false;
         boolean hasSubstantiveText = false;
-        boolean hasUnknownMiddle = false;
+        boolean seenFooter = false;
         Object firstLinkCard = null;
         Object firstBodyText = null;
+        Set<Object> afterFooterSections = null;
 
         for (int i = 0; i < sections.size(); i++) {
-            Object section = sections.get(i);
-            if (section == null || !isMiddleSection(section)) {
+            Object raw = sections.get(i);
+            Object section = unwrapSection(raw);
+            if (section == null || section instanceof HeaderSection) {
                 continue;
             }
-            if (firstMiddle < 0) firstMiddle = i;
-            lastMiddle = i;
+            if (section instanceof FooterSection) {
+                // Once post content has started, never let anything after the footer (such as
+                // empty/unsupported SDUI cells) pull the action bar inside the hero card.
+                if (firstCard >= 0 || firstVisual >= 0) {
+                    seenFooter = true;
+                }
+                continue;
+            }
+            if (seenFooter) {
+                if (isCardHeroSection(section)) {
+                    if (afterFooterSections == null) {
+                        afterFooterSections = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    }
+                    afterFooterSections.add(raw);
+                }
+                continue;
+            }
 
             if (section instanceof MediaSection) {
                 hasMedia = true;
@@ -1344,7 +1421,9 @@ public final class OneCardFeedPatch {
                 hasFlex = true;
                 if (section instanceof LinkCardSection) {
                     hasLinkCard = true;
-                    if (firstLinkCard == null) firstLinkCard = section;
+                    if (firstLinkCard == null) firstLinkCard = raw;
+                    if (firstCard < 0) firstCard = i;
+                    lastCard = i;
                 } else {
                     hasNonLinkFlex = true;
                 }
@@ -1353,30 +1432,33 @@ public final class OneCardFeedPatch {
             } else if (isSubstantiveTextSection(section)) {
                 hasSubstantiveText = true;
                 if (section instanceof BodyTextSection && firstBodyText == null) {
-                    firstBodyText = section;
+                    firstBodyText = raw;
                 }
                 if (firstText < 0) firstText = i;
                 lastText = i;
+                if (firstCard < 0) firstCard = i;
+                lastCard = i;
             } else if (section instanceof FlairSection) {
                 // Flairs belong inside the post's card, but a lone flair must never glow on its own.
                 if (firstText < 0) firstText = i;
                 lastText = i;
-            } else {
-                hasUnknownMiddle = true;
+                if (firstCard < 0) firstCard = i;
+                lastCard = i;
             }
+            // Unrecognized sections (such as invisible EmptyElement or UnsupportedCellSection)
+            // are intentionally ignored so they never stretch the card or block top comments.
         }
 
-        final boolean hasSubstantiveCard = hasSubstantiveText || hasLinkCard || hasUnknownMiddle;
-        final boolean isCardHero = !hasMedia && !hasNonLinkFlex && hasSubstantiveCard && firstMiddle >= 0;
-        final boolean isTextOnly = !hasMedia && !hasFlex && !hasUnknownMiddle && hasSubstantiveText;
-        final boolean isLinkPost = (hasLinkCard && !hasMedia && !hasNonLinkFlex)
-                || (hasMediaLink && !hasNonLinkMedia && !hasFlex);
+        final boolean hasSubstantiveCard = hasSubstantiveText || hasLinkCard;
+        final boolean isCardHero = !hasMedia && !hasNonLinkFlex && hasSubstantiveCard && firstCard >= 0;
+        final boolean isTextOnly = !hasMedia && !hasFlex && hasSubstantiveText;
+        final boolean isLinkPost = (hasLinkCard || hasMediaLink) && !hasNonLinkMedia && !hasNonLinkFlex;
 
         final int heroStart;
         final int heroEnd;
         if (isCardHero) {
-            heroStart = firstMiddle;
-            heroEnd = lastMiddle;
+            heroStart = firstCard;
+            heroEnd = lastCard;
         } else if (isLinkPost && firstVisual >= 0) {
             // Keep a media-link post's preview, title, and flair together so any spare vertical
             // space stays in one clean band below it for the top-comment cards.
@@ -1390,13 +1472,13 @@ public final class OneCardFeedPatch {
             heroEnd = -1;
         }
 
-        final Object firstCard = isCardHero ? sections.get(firstMiddle) : null;
-        final Object lastCard = isCardHero ? sections.get(lastMiddle) : null;
+        final Object firstCardObj = isCardHero ? sections.get(firstCard) : null;
+        final Object lastCardObj = isCardHero ? sections.get(lastCard) : null;
         // Weight at most one section inside the card so Compose never splits maxHeight 50/50
         // between a link card and a short caption (already capped to CAPTION_MAX_LINES).
         final Object weightedCard = hasLinkCard ? firstLinkCard : firstBodyText;
         return new PostLayoutInfo(fullId, hasMedia, hasFlex, isCardHero, isTextOnly, isLinkPost,
-                heroStart, heroEnd, firstCard, lastCard, weightedCard);
+                heroStart, heroEnd, firstCardObj, lastCardObj, weightedCard, afterFooterSections);
     }
 
     private static final class PostLayoutInfo {
@@ -1415,12 +1497,15 @@ public final class OneCardFeedPatch {
         final Object lastCardSection;
         @Nullable
         final Object weightedCardSection;
+        @Nullable
+        private final Set<Object> afterFooterSections;
 
         PostLayoutInfo(@Nullable String fullId, boolean hasMedia, boolean hasFlex,
                        boolean isCardHero, boolean isTextOnly, boolean isLinkPost,
                        int heroStart, int heroEnd,
                        @Nullable Object firstCardSection, @Nullable Object lastCardSection,
-                       @Nullable Object weightedCardSection) {
+                       @Nullable Object weightedCardSection,
+                       @Nullable Set<Object> afterFooterSections) {
             this.fullId = fullId;
             this.hasMedia = hasMedia;
             this.hasFlex = hasFlex;
@@ -1432,6 +1517,13 @@ public final class OneCardFeedPatch {
             this.firstCardSection = firstCardSection;
             this.lastCardSection = lastCardSection;
             this.weightedCardSection = weightedCardSection;
+            this.afterFooterSections = afterFooterSections;
+        }
+
+        boolean isInCardHero(Object rawSection, @Nullable Object unwrappedSection) {
+            return isCardHero
+                    && isCardHeroSection(unwrappedSection)
+                    && (afterFooterSections == null || !afterFooterSections.contains(rawSection));
         }
 
         boolean isTopCommentEligible() {
@@ -2030,9 +2122,8 @@ public final class OneCardFeedPatch {
                 topEnd += sizes[i];
             }
 
-            final int bottomCount = count - 1 - heroEnd;
-            final int bottomGaps = Math.max(0, bottomCount - 1);
-            final int heroGaps = Math.max(0, heroEnd - heroStart);
+            final int bottomGaps = Math.max(0, countNonZero(sizes, heroEnd + 1, count) - 1);
+            final int heroGaps = Math.max(0, countNonZero(sizes, heroStart, heroEnd + 1) - 1);
             final int wantedGapPx = bottomGaps * desiredBottomGap + heroGaps * desiredHeroGap;
             final int bottomGap = wantedGapPx > extra
                     ? (int) ((long) desiredBottomGap * extra / wantedGapPx)
@@ -2041,14 +2132,21 @@ public final class OneCardFeedPatch {
                     ? (int) ((long) desiredHeroGap * extra / wantedGapPx)
                     : desiredHeroGap;
 
-            // Pin trailing sections (title, caption, action bar) to the bottom.
+            // Pin trailing sections (title, caption, action bar) to the bottom, ignoring collapsed
+            // 0px sections (such as hidden awards or empty SDUI cells) so they add no dead gaps.
             int bottomStart = totalSize;
+            boolean placedBottom = false;
             for (int i = count - 1; i > heroEnd; i--) {
-                bottomStart -= sizes[i];
-                outPositions[i] = bottomStart;
-                if (i > heroEnd + 1) {
+                if (sizes[i] <= 0) {
+                    outPositions[i] = bottomStart;
+                    continue;
+                }
+                if (placedBottom) {
                     bottomStart -= bottomGap;
                 }
+                bottomStart -= sizes[i];
+                outPositions[i] = bottomStart;
+                placedBottom = true;
             }
 
             // Center the hero group (paired with 0, 1, or 2 top-comment cards) in the middle.
@@ -2063,10 +2161,29 @@ public final class OneCardFeedPatch {
                     twoCardReservePx, minTwoCardReservePx);
             final int pairHeight = heroHeight + reservedComment;
             int heroY = topEnd + Math.max(0, (middleSpace - pairHeight) / 2);
+            boolean placedHero = false;
             for (int i = heroStart; i <= heroEnd; i++) {
+                if (sizes[i] <= 0) {
+                    outPositions[i] = heroY;
+                    continue;
+                }
+                if (placedHero) {
+                    heroY += heroGap;
+                }
                 outPositions[i] = heroY;
-                heroY += sizes[i] + heroGap;
+                heroY += sizes[i];
+                placedHero = true;
             }
+        }
+
+        private static int countNonZero(int[] sizes, int from, int to) {
+            int nonZero = 0;
+            for (int i = from; i < to; i++) {
+                if (sizes[i] > 0) {
+                    nonZero++;
+                }
+            }
+            return nonZero;
         }
 
         private static int chooseCommentReservePx(int freeForComment,

@@ -1841,7 +1841,8 @@ final class AmbientCardLight {
         if (!Float.isNaN(contentBottom)) {
             availTop = Math.max(availTop, contentBottom + gapAbovePx);
         }
-        final float footerTop = light.computeOneCardFooterTop();
+        final float minFooterTop = hasHero ? SCRATCH_HERO_RECT.bottom : 0f;
+        final float footerTop = light.computeOneCardFooterTop(minFooterTop);
         if (Float.isInfinite(availTop) || Float.isNaN(footerTop)) {
             return;
         }
@@ -2533,7 +2534,7 @@ final class AmbientCardLight {
             return Float.isInfinite(maxBottom) ? Float.NaN : maxBottom;
         }
 
-        float computeOneCardFooterTop() {
+        float computeOneCardFooterTop(float minValidTop) {
             float minTop = Float.POSITIVE_INFINITY;
             for (int i = oneCardFooterNodes.size() - 1; i >= 0; i--) {
                 LayoutCoordinates node = oneCardFooterNodes.get(i);
@@ -2542,7 +2543,8 @@ final class AmbientCardLight {
                     continue;
                 }
                 if (getRelativeRect(coordinates, node, SCRATCH_MEDIA_RECT)
-                        && SCRATCH_MEDIA_RECT.height() > 0f) {
+                        && SCRATCH_MEDIA_RECT.height() > 0f
+                        && SCRATCH_MEDIA_RECT.top >= minValidTop) {
                     minTop = Math.min(minTop, SCRATCH_MEDIA_RECT.top);
                 }
             }
