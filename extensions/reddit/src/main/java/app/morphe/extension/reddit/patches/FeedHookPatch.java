@@ -69,7 +69,8 @@ public final class FeedHookPatch {
     private static boolean isEnabled() {
         return FeedAutoScrollPatch.isTrackingFeeds()
                 || GlassNavigationBarTopTabs.isTrackingFeeds()
-                || RoundedPostCardsPatch.isTrackingFeeds();
+                || RoundedPostCardsPatch.isTrackingFeeds()
+                || OneCardFeedPatch.isTrackingFeeds();
     }
 
     static boolean isOnScreen(VisibilityFlow flow) {
@@ -131,6 +132,7 @@ public final class FeedHookPatch {
     private static void onFeedsChanged() {
         FeedAutoScrollPatch.onFeedsChanged();
         GlassNavigationBarTopTabs.onFeedsChanged();
+        OneCardFeedPatch.onFeedsChanged();
     }
 
     /**
@@ -149,6 +151,7 @@ public final class FeedHookPatch {
                 return;
             }
 
+            OneCardFeedPatch.onListFeed(feedContext, listState, feedType);
             addFeed(feedContext, listState);
         } catch (Exception ex) {
             Logger.printException(() -> "onListFeed failure", ex);

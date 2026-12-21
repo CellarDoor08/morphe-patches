@@ -1,0 +1,632 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
+package app.morphe.patches.reddit.layout.onecard
+
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.addPatchInterface
+import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.registersUsed
+import app.morphe.patches.reddit.layout.autoscroll.MainActivityOnPauseFingerprint
+import app.morphe.patches.reddit.layout.autoscroll.MainActivityOnResumeFingerprint
+import app.morphe.patches.reddit.layout.autoscroll.PostDetailPagerInflateFingerprint
+import app.morphe.patches.reddit.layout.autoscroll.ScreenAttachFingerprint
+import app.morphe.patches.reddit.layout.autoscroll.ScreenDetachFingerprint
+import app.morphe.patches.reddit.layout.feedcards.roundedPostCardsPatch
+import app.morphe.patches.reddit.layout.flair.FeedPostSectionConstructorFingerprint
+import app.morphe.patches.reddit.layout.flair.FeedPostSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.flair.FeedPostTitleSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.flair.PostFlairsElementMapperFingerprint
+import app.morphe.patches.reddit.layout.flair.PostFlairsSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.fullwidth.FeedGalleryWithFooterSectionContentFingerprint
+import app.morphe.patches.reddit.layout.fullwidth.fullWidthFeedMediaPatch
+import app.morphe.patches.reddit.layout.mediaheight.feedMediaMaxHeightPatch
+import app.morphe.patches.reddit.layout.post.PostActionBarRowFingerprint
+import app.morphe.patches.reddit.layout.post.customizePostLayoutPatch
+import app.morphe.patches.reddit.layout.postbuttons.ActionBarButtonFingerprint
+import app.morphe.patches.reddit.layout.postbuttons.ActionBarVoteButtonsFingerprint
+import app.morphe.patches.reddit.layout.postbuttons.hidePostButtonsPatch
+import app.morphe.patches.reddit.layout.posttext.PreviewTextSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.posttext.RichTextSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.posttext.showPostTextInFeedPatch
+import app.morphe.patches.reddit.layout.snapscroll.snapFeedScrollPatch
+import app.morphe.patches.reddit.layout.volumekeys.FeedVisibleItemsFingerprint
+import app.morphe.patches.reddit.layout.volumekeys.LazyListRequestScrollToItemFingerprint
+import app.morphe.patches.reddit.layout.volumekeys.volumeKeyNavigationPatch
+import app.morphe.patches.reddit.misc.compose.WeightElementFingerprint
+import app.morphe.patches.reddit.misc.compose.composePatch
+import app.morphe.patches.reddit.misc.compose.modifierType
+import app.morphe.patches.reddit.misc.feed.feedHookPatch
+import app.morphe.patches.reddit.misc.settings.settingsPatch
+import app.morphe.patches.reddit.misc.version.is_2026_40_0_or_greater
+import app.morphe.patches.reddit.misc.version.is_2026_41_0_or_greater
+import app.morphe.patches.reddit.misc.version.versionCheckPatch
+import app.morphe.patches.reddit.shared.Constants.COMPATIBILITY_REDDIT
+import app.morphe.util.indexOfFirstInstructionOrThrow
+import app.morphe.util.setExtensionIsPatchIncluded
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import java.util.logging.Logger
+
+private const val ROUNDED_CARDS_EXTENSION_CLASS =
+    "Lapp/morphe/extension/reddit/patches/RoundedPostCardsPatch;"
+private const val ONE_CARD_MODIFIER_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$OneCardModifier;"
+private const val BALANCED_ARRANGEMENT_CLASS =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$BalancedArrangement;"
+private const val LAZY_LIST_INFO_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$LazyListInfo;"
+private const val POST_SECTION_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$PostSectionAccess;"
+private const val MEDIA_SIZE_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$MediaSize;"
+private const val MEDIA_SOURCE_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$MediaSource;"
+private const val IMAGE_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$ImageSection;"
+private const val IMAGE_ELEMENT_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$ImageElement;"
+private const val VIDEO_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$VideoSection;"
+private const val VIDEO_ELEMENT_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$VideoElement;"
+private const val GALLERY_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$GallerySection;"
+private const val GALLERY_ELEMENT_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$GalleryElement;"
+private const val GALLERY_PAGE_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$GalleryPage;"
+private const val YOUTUBE_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$YouTubeSection;"
+private const val MEDIA_LINK_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$MediaLinkSection;"
+private const val MEDIA_LINK_ELEMENT_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$MediaLinkElement;"
+private const val HEADER_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$HeaderSection;"
+private const val TITLE_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$TitleSection;"
+private const val FLAIR_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$FlairSection;"
+private const val BODY_TEXT_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$BodyTextSection;"
+private const val FOOTER_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$FooterSection;"
+private const val FLEX_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$FlexSection;"
+
+private const val ACTION_BUTTON_APPEARANCE_CLASS =
+    "Lcom/reddit/ui/compose/ds/ContentActionButtonAppearance;"
+private const val VOTE_BUTTON_APPEARANCE_CLASS =
+    "Lcom/reddit/ui/compose/ds/VoteButtonGroupAppearance;"
+private const val VIDEO_RESIZE_MODE_CLASS =
+    "Lcom/reddit/videoplayer/player/RedditPlayerResizeMode;"
+
+@Suppress("unused")
+val oneCardFeedPatch = patch(
+    name = "One card feed",
+    description = "Adds an option to show one full post per screen in a minimal layout with " +
+        "uncropped media, rounded glass-edged glow, bare buttons, and Previous/Next controls. " +
+        "This patch works with Reddit 2026.40.0."
+) {
+    compatibleWith(COMPATIBILITY_REDDIT)
+
+    dependsOn(
+        settingsPatch,
+        versionCheckPatch,
+        composePatch,
+        feedHookPatch,
+        roundedPostCardsPatch,
+        feedMediaMaxHeightPatch,
+        fullWidthFeedMediaPatch,
+        volumeKeyNavigationPatch,
+        snapFeedScrollPatch,
+        showPostTextInFeedPatch,
+        customizePostLayoutPatch,
+        hidePostButtonsPatch
+    )
+
+    execute {
+        // Only verified against Reddit 2026.40.0 for now; leave other versions untouched.
+        if (!is_2026_40_0_or_greater || is_2026_41_0_or_greater) {
+            return@execute Logger.getLogger(this::class.java.name).warning(
+                "'One card feed' only supports Reddit 2026.40.0"
+            )
+        }
+
+        addComposeLayoutAccess()
+        addLazyListInfoAccess()
+        addPostSectionAndMediaAccess()
+        hookFeedPostUnit()
+        hookTextLineCaps()
+        hookVideoResizeMode()
+        hookActionBar()
+        hookDockLifecycle()
+
+        setExtensionIsPatchIncluded(EXTENSION_CLASS)
+    }
+}
+
+private fun addComposeLayoutAccess() {
+    val centerAlignmentField = WrapContentSizeFingerprint.instructionMatches[0].fieldReference
+
+    mutableClassDefBy(modifierType).apply {
+        addPatchInterface(
+            ONE_CARD_MODIFIER_INTERFACE,
+            "patch_height",
+            """
+                invoke-static { p0, p1 }, ${ModifierHeightFingerprint.originalMethod}
+                move-result-object v0
+                return-object v0
+            """
+        )
+        addPatchInterface(
+            ONE_CARD_MODIFIER_INTERFACE,
+            "patch_fillMaxWidth",
+            """
+                const/high16 v0, 0x3f800000    # 1.0f
+                invoke-static { p0, v0 }, ${ModifierFillMaxWidthFingerprint.originalMethod}
+                move-result-object v0
+                return-object v0
+            """
+        )
+        addPatchInterface(
+            ONE_CARD_MODIFIER_INTERFACE,
+            "patch_wrapContentCenter",
+            """
+                sget-object v0, $centerAlignmentField
+                const/4 v1, 0x0
+                invoke-static { p0, v0, v1 }, ${WrapContentSizeFingerprint.originalMethod}
+                move-result-object v0
+                return-object v0
+            """
+        )
+        addPatchInterface(
+            ONE_CARD_MODIFIER_INTERFACE,
+            "patch_aspectRatio",
+            """
+                const/4 v0, 0x0
+                invoke-static { p1, p0, v0 }, ${ModifierAspectRatioFingerprint.originalMethod}
+                move-result-object v0
+                return-object v0
+            """
+        )
+    }
+
+    // Implement Compose Arrangement.Vertical on the extension class.
+    ArrangementVerticalArrangeFingerprint.let {
+        mutableClassDefBy(BALANCED_ARRANGEMENT_CLASS).addPatchInterface(
+            it.classDef.type,
+            it.method.name,
+            """
+                invoke-virtual { p0, p2, p3, p4 }, $BALANCED_ARRANGEMENT_CLASS->arrange(I[I[I)V
+                return-void
+            """,
+            it.method.parameterTypes.map { type -> type.toString() }
+        )
+    }
+}
+
+private fun addLazyListInfoAccess() {
+    val layoutInfoMethod = FeedVisibleItemsFingerprint.instructionMatches[3].methodReference
+    val viewportEndField = LazyListMeasureResultConstructorFingerprint.instructionMatches[1].fieldReference
+    val totalItemsField = LazyListMeasureResultConstructorFingerprint.instructionMatches[2].fieldReference
+    val layoutInfoClass = viewportEndField.definingClass
+
+    LazyListRequestScrollToItemFingerprint.classDef.apply {
+        addPatchInterface(
+            LAZY_LIST_INFO_INTERFACE,
+            "patch_getViewportEnd",
+            """
+                invoke-virtual { p0 }, $layoutInfoMethod
+                move-result-object v0
+                check-cast v0, $layoutInfoClass
+                iget v0, v0, $viewportEndField
+                return v0
+            """
+        )
+        addPatchInterface(
+            LAZY_LIST_INFO_INTERFACE,
+            "patch_getTotalItemsCount",
+            """
+                invoke-virtual { p0 }, $layoutInfoMethod
+                move-result-object v0
+                check-cast v0, $layoutInfoClass
+                iget v0, v0, $totalItemsField
+                return v0
+            """
+        )
+    }
+}
+
+private fun addPostSectionAndMediaAccess() {
+    val (linkIdField, sectionsField) =
+        FeedPostSectionConstructorFingerprint.instructionMatches.map { it.fieldReference }
+    val persistentListOfMethod = PostFlairsElementMapperFingerprint.instructionMatches[1].methodReference
+
+    FeedPostSectionToStringFingerprint.classDef.apply {
+        addPatchInterface(POST_SECTION_ACCESS_INTERFACE, "patch_getOneCardLinkId", linkIdField)
+        addPatchInterface(POST_SECTION_ACCESS_INTERFACE, "patch_getOneCardSections", sectionsField)
+        addPatchInterface(
+            POST_SECTION_ACCESS_INTERFACE,
+            "patch_setOneCardSections",
+            """
+                invoke-static { p1 }, $persistentListOfMethod
+                move-result-object v0
+                iput-object v0, p0, $sectionsField
+                return-void
+            """
+        )
+    }
+
+    // Shared media size and source models.
+    MediaSizeConstructorFingerprint.let {
+        it.classDef.addPatchInterface(MEDIA_SIZE_INTERFACE, "patch_getWidth", it.instructionMatches[0].fieldReference)
+        it.classDef.addPatchInterface(MEDIA_SIZE_INTERFACE, "patch_getHeight", it.instructionMatches[1].fieldReference)
+    }
+    CellMediaSourceElementToStringFingerprint.let {
+        it.classDef.addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getSize", it.instructionMatches[2].fieldReference)
+    }
+
+    // Image posts.
+    PostSelfImageElementToStringFingerprint.let {
+        it.classDef.addPatchInterface(IMAGE_ELEMENT_INTERFACE, "patch_getPreview", it.instructionMatches[2].fieldReference)
+        it.classDef.addPatchInterface(
+            IMAGE_ELEMENT_INTERFACE,
+            "patch_getTranslatedPreview",
+            it.instructionMatches[4].fieldReference
+        )
+        it.classDef.addPatchInterface(
+            IMAGE_ELEMENT_INTERFACE,
+            "patch_isShowTranslation",
+            it.instructionMatches[6].fieldReference
+        )
+    }
+    ImageSectionDataFieldFingerprint.let {
+        it.classDef.addPatchInterface(IMAGE_SECTION_INTERFACE, "patch_getImageData", it.instructionMatches[0].fieldReference)
+    }
+
+    // Video and GIF posts.
+    VideoElementToStringFingerprint.let {
+        it.classDef.addPatchInterface(VIDEO_ELEMENT_INTERFACE, "patch_getPreview", it.instructionMatches[2].fieldReference)
+        it.classDef.addPatchInterface(VIDEO_ELEMENT_INTERFACE, "patch_getWidth", it.instructionMatches[4].fieldReference)
+        it.classDef.addPatchInterface(VIDEO_ELEMENT_INTERFACE, "patch_getHeight", it.instructionMatches[5].fieldReference)
+    }
+    VideoSectionDataFieldFingerprint.let {
+        it.classDef.addPatchInterface(VIDEO_SECTION_INTERFACE, "patch_getVideoData", it.instructionMatches[0].fieldReference)
+    }
+
+    // Gallery posts.
+    GalleryPageElementToStringFingerprint.let {
+        it.classDef.addPatchInterface(
+            GALLERY_PAGE_INTERFACE,
+            "patch_getMediaSource",
+            it.instructionMatches[1].fieldReference
+        )
+    }
+    GalleryElementToStringFingerprint.let {
+        it.classDef.addPatchInterface(GALLERY_ELEMENT_INTERFACE, "patch_getPages", it.instructionMatches[2].fieldReference)
+        it.classDef.addPatchInterface(
+            GALLERY_ELEMENT_INTERFACE,
+            "patch_getSelectedPosition",
+            it.instructionMatches[4].fieldReference
+        )
+    }
+    GallerySectionDataFieldFingerprint.let {
+        it.classDef.addPatchInterface(
+            GALLERY_SECTION_INTERFACE,
+            "patch_getGalleryData",
+            it.instructionMatches[0].fieldReference
+        )
+    }
+
+    // Embedded YouTube and media-link posts.
+    YouTubeSectionSizeFieldsFingerprint.let {
+        it.classDef.addPatchInterface(YOUTUBE_SECTION_INTERFACE, "patch_getWidth", it.instructionMatches[1].fieldReference)
+        it.classDef.addPatchInterface(YOUTUBE_SECTION_INTERFACE, "patch_getHeight", it.instructionMatches[2].fieldReference)
+    }
+    PostMediaWebsiteElementToStringFingerprint.let {
+        it.classDef.addPatchInterface(
+            MEDIA_LINK_ELEMENT_INTERFACE,
+            "patch_getPreview",
+            it.instructionMatches[2].fieldReference
+        )
+    }
+    FeedMediaContentLinkSectionToStringFingerprint.let {
+        it.classDef.addPatchInterface(
+            MEDIA_LINK_SECTION_INTERFACE,
+            "patch_getMediaLinkData",
+            it.instructionMatches[1].fieldReference
+        )
+    }
+
+    // Section role markers.
+    listOf(
+        MetadataHeaderSectionToStringFingerprint,
+        NewsFeedPostHeaderSectionToStringFingerprint,
+        NewsProfileMetadataSectionToStringFingerprint,
+        IndicatorsSectionToStringFingerprint
+    ).forEach { it.classDef.interfaces.add(HEADER_SECTION_INTERFACE) }
+
+    FeedPostTitleSectionToStringFingerprint.classDef.interfaces.add(TITLE_SECTION_INTERFACE)
+    PostFlairsSectionToStringFingerprint.classDef.interfaces.add(FLAIR_SECTION_INTERFACE)
+
+    PreviewTextSectionToStringFingerprint.classDef.interfaces.add(BODY_TEXT_SECTION_INTERFACE)
+    RichTextSectionToStringFingerprint.classDef.interfaces.add(BODY_TEXT_SECTION_INTERFACE)
+
+    listOf(
+        FeedPostScoreActionBarSectionToStringFingerprint,
+        FeedPostScoreActionBarRedesignSectionToStringFingerprint,
+        FeedPostAwardsBarSectionToStringFingerprint
+    ).forEach { it.classDef.interfaces.add(FOOTER_SECTION_INTERFACE) }
+
+    listOf(
+        LinkPreviewCardSectionToStringFingerprint,
+        CrosspostSectionToStringFingerprint,
+        PollSectionToStringFingerprint,
+        FeedGalleryWithFooterSectionContentFingerprint
+    ).forEach { it.classDef.interfaces.add(FLEX_SECTION_INTERFACE) }
+}
+
+/**
+ * Hooks FeedPostSection's post-unit composable on the live method after RoundedPostCardsPatch has
+ * already inserted its outer-card hooks, so every index stays exact.
+ *
+ * In One Card mode, every post takes the branch that wraps each section in its own Box inside the
+ * post Column. That lets the extension size the Column to the exact visible page, balance its
+ * vertical arrangement, and constrain the media Box to its original aspect ratio with zero extra
+ * Compose runtime groups.
+ */
+private fun hookFeedPostUnit() {
+    val postSectionType = FeedPostSectionToStringFingerprint.originalClassDef.type
+    val sectionsField = FeedPostSectionConstructorFingerprint.instructionMatches[1].fieldReference
+    val fillMaxWidthMethod = ModifierFillMaxWidthFingerprint.originalMethod
+    val verticalArrangementType = ArrangementVerticalArrangeFingerprint.originalClassDef.type
+
+    FeedPostSectionUnitFingerprint.method.apply {
+        val outerModifierIndex = indexOfFirstInstructionOrThrow {
+            val ref = getReference<MethodReference>()
+            ref?.definingClass == ROUNDED_CARDS_EXTENSION_CLASS && ref.name == "getOuterModifier"
+        }
+
+        // `iget-boolean flag, this, isSubredditFeed` immediately followed by `iget-object sections, this, b`.
+        val isSubredditIndex = indexOfFirstInstructionOrThrow(outerModifierIndex) {
+            opcode == Opcode.IGET_BOOLEAN && getReference<FieldReference>()?.definingClass == postSectionType
+        }
+        val sectionsRead = getInstruction(isSubredditIndex + 1).getReference<FieldReference>()
+        if (sectionsRead != sectionsField) {
+            throw PatchException("Expected sections read after isSubredditFeed, found $sectionsRead")
+        }
+        val isSubredditInstruction = getInstruction<TwoRegisterInstruction>(isSubredditIndex)
+        val flagRegister = isSubredditInstruction.registerA
+        val thisRegister = isSubredditInstruction.registerB
+
+        // Branch 1 Column modifier: Modifier.fillMaxWidth(1f).
+        val columnFillIndex = indexOfFirstInstructionOrThrow(isSubredditIndex) {
+            opcode == Opcode.INVOKE_STATIC && getReference<MethodReference>() == fillMaxWidthMethod
+        }
+        val columnModResultIndex = columnFillIndex + 1
+        val columnModRegister = getInstruction<OneRegisterInstruction>(columnModResultIndex).registerA
+
+        // Branch 1 Column measure policy: columnMeasurePolicy(verticalArrangement, horizontalAlignment, composer, changed).
+        val columnPolicyIndex = indexOfFirstInstructionOrThrow(columnModResultIndex) {
+            val ref = getReference<MethodReference>()
+            opcode == Opcode.INVOKE_STATIC &&
+                ref != null &&
+                ref.parameterTypes.size == 4 &&
+                ref.parameterTypes[0].toString() == verticalArrangementType
+        }
+        val arrangementRegister = getInstruction(columnPolicyIndex).registersUsed[0]
+
+        // Branch 1 section loop: `section = iterator.next()`, then `boxMod = Modifier.alpha(Modifier, alpha)`.
+        val iteratorNextIndex = indexOfFirstInstructionOrThrow(columnPolicyIndex) {
+            val ref = getReference<MethodReference>()
+            opcode == Opcode.INVOKE_INTERFACE &&
+                ref?.definingClass == "Ljava/util/Iterator;" &&
+                ref.name == "next"
+        }
+        val sectionRegister = getInstruction<OneRegisterInstruction>(iteratorNextIndex + 1).registerA
+
+        val alphaCallIndex = indexOfFirstInstructionOrThrow(iteratorNextIndex) {
+            val ref = getReference<MethodReference>()
+            opcode == Opcode.INVOKE_STATIC &&
+                ref != null &&
+                ref.returnType == modifierType &&
+                ref.parameterTypes.map { it.toString() } == listOf(modifierType, "F")
+        }
+        val boxModResultIndex = alphaCallIndex + 1
+        val boxModRegister = getInstruction<OneRegisterInstruction>(boxModResultIndex).registerA
+
+        // Insert from the last index to the first so earlier indices stay valid.
+        addInstructions(
+            boxModResultIndex + 1,
+            """
+                invoke-static { v$boxModRegister, v$sectionRegister, v$thisRegister }, $EXTENSION_CLASS->getSectionBoxModifier(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$boxModRegister
+                check-cast v$boxModRegister, $modifierType
+            """
+        )
+
+        addInstructionsAtControlFlowLabel(
+            columnPolicyIndex,
+            """
+                invoke-static { v$arrangementRegister, v$thisRegister }, $EXTENSION_CLASS->getColumnArrangement(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$arrangementRegister
+                check-cast v$arrangementRegister, $verticalArrangementType
+            """
+        )
+
+        addInstructions(
+            columnModResultIndex + 1,
+            """
+                invoke-static { v$columnModRegister, v$thisRegister }, $EXTENSION_CLASS->getColumnModifier(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$columnModRegister
+                check-cast v$columnModRegister, $modifierType
+            """
+        )
+
+        // Prepare (and idempotently reorder) sections before the sections field is read,
+        // and force the per-section Box branch when One Card is active for this feed.
+        addInstructions(
+            isSubredditIndex + 1,
+            """
+                invoke-static/range { p0 .. p1 }, $EXTENSION_CLASS->preparePost(Ljava/lang/Object;Ljava/lang/Object;)Z
+                move-result t0
+                or-int v$flagRegister, v$flagRegister, t0
+            """
+        )
+
+        // Mark the post unit right before RoundedPostCardsPatch's consecutive card hooks.
+        addInstructionsAtControlFlowLabel(
+            outerModifierIndex,
+            "invoke-static/range { p0 .. p1 }, $EXTENSION_CLASS->onBeginPostUnit(Ljava/lang/Object;Ljava/lang/Object;)V"
+        )
+    }
+}
+
+private fun hookTextLineCaps() {
+    fun MutableMethod.capLinesAfterFieldRead(field: FieldReference, capMethodName: String) {
+        val readIndex = indexOfFirstInstructionOrThrow {
+            opcode == Opcode.IGET && getReference<FieldReference>() == field
+        }
+        val linesRegister = getInstruction<TwoRegisterInstruction>(readIndex).registerA
+        addInstructions(
+            readIndex + 1,
+            """
+                invoke-static/range { p0 .. p1 }, $EXTENSION_CLASS->selectTextSection(Ljava/lang/Object;Ljava/lang/Object;)V
+                invoke-static/range { v$linesRegister .. v$linesRegister }, $EXTENSION_CLASS->$capMethodName(I)I
+                move-result v$linesRegister
+            """
+        )
+    }
+
+    FeedPostTitleSectionContentFingerprint.method.capLinesAfterFieldRead(
+        PostTitleElementToStringFingerprint.instructionMatches[2].fieldReference,
+        "capSelectedTitleMaxLines"
+    )
+    PreviewTextSectionMaxLinesFingerprint.method.capLinesAfterFieldRead(
+        PreviewTextElementToStringFingerprint.instructionMatches[2].fieldReference,
+        "capSelectedPreviewMaxLines"
+    )
+}
+
+private fun hookVideoResizeMode() {
+    GetFitVideoResizeModeFingerprint.method.addInstructions(
+        0,
+        """
+            sget-object t0, $VIDEO_RESIZE_MODE_CLASS->FIT:$VIDEO_RESIZE_MODE_CLASS
+            return-object t0
+        """
+    )
+
+    // Keep zero extra local registers in this 22-register constructor.
+    VideoSectionConstructorFingerprint.let {
+        val putIndex = it.instructionMatches[0].index
+        val modeRegister = it.method.getInstruction<TwoRegisterInstruction>(putIndex).registerA
+        it.method.addInstructions(
+            putIndex,
+            """
+                invoke-static/range { v$modeRegister .. v$modeRegister }, $EXTENSION_CLASS->getVideoResizeMode(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$modeRegister
+                check-cast v$modeRegister, $VIDEO_RESIZE_MODE_CLASS
+            """
+        )
+    }
+}
+
+private fun hookActionBar() {
+    GetPlainActionButtonAppearanceFingerprint.method.addInstructions(
+        0,
+        """
+            sget-object t0, $ACTION_BUTTON_APPEARANCE_CLASS->Plain:$ACTION_BUTTON_APPEARANCE_CLASS
+            return-object t0
+        """
+    )
+    GetPlainVoteButtonAppearanceFingerprint.method.addInstructions(
+        0,
+        """
+            sget-object t0, $VOTE_BUTTON_APPEARANCE_CLASS->Plain:$VOTE_BUTTON_APPEARANCE_CLASS
+            return-object t0
+        """
+    )
+
+    // Bare (no-pill) action buttons and vote buttons in One Card mode.
+    ActionBarButtonFingerprint.method.addInstructions(
+        0,
+        """
+            invoke-static/range { p2 .. p2 }, $EXTENSION_CLASS->getActionButtonAppearance(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object p2
+            check-cast p2, $ACTION_BUTTON_APPEARANCE_CLASS
+        """
+    )
+    ActionBarVoteButtonsFingerprint.method.addInstructions(
+        0,
+        """
+            invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->getVoteButtonAppearance(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object p1
+            check-cast p1, $VOTE_BUTTON_APPEARANCE_CLASS
+        """
+    )
+
+    // Left-align repost/share next to comment by clearing `fill` on the comment row's weight element.
+    // Scan the live method because CustomizePostLayoutPatch runs before this patch.
+    val weightInit = WeightElementFingerprint.matchAll().first().instructionMatches[1].methodReference
+    PostActionBarRowFingerprint.method.apply {
+        val weightIndex = indexOfFirstInstructionOrThrow {
+            opcode == Opcode.INVOKE_DIRECT && getReference<MethodReference>() == weightInit
+        }
+        val fillRegister = getInstruction(weightIndex).registersUsed[2]
+        addInstructions(
+            weightIndex,
+            """
+                invoke-static/range { v$fillRegister .. v$fillRegister }, $EXTENSION_CLASS->shouldFillCommentRow(Z)Z
+                move-result v$fillRegister
+            """
+        )
+    }
+}
+
+private fun hookDockLifecycle() {
+    MainActivityOnResumeFingerprint.method.addInstruction(
+        0,
+        "invoke-static { p0 }, $EXTENSION_CLASS->onMainActivityResumed(Landroid/app/Activity;)V"
+    )
+    MainActivityOnPauseFingerprint.method.addInstruction(
+        0,
+        "invoke-static { }, $EXTENSION_CLASS->onMainActivityPaused()V"
+    )
+
+    PostDetailPagerInflateFingerprint.let {
+        it.method.apply {
+            val index = it.instructionMatches[2].index
+            val register = getInstruction<OneRegisterInstruction>(index).registerA
+            addInstruction(
+                index + 1,
+                "invoke-static { v$register }, $EXTENSION_CLASS->onPostDetailPagerViewCreated(Landroid/view/View;)V"
+            )
+        }
+    }
+
+    ScreenAttachFingerprint.method.addInstruction(
+        0,
+        "invoke-static { p0 }, $EXTENSION_CLASS->onScreenAttached(Ljava/lang/Object;)V"
+    )
+    ScreenDetachFingerprint.method.addInstruction(
+        0,
+        "invoke-static { p0 }, $EXTENSION_CLASS->onScreenDetached(Ljava/lang/Object;)V"
+    )
+}

@@ -48,6 +48,7 @@ public final class SnapFeedScrollPatch {
     }
 
     private static final float FLICK_MIN_VELOCITY_DP = 400f;
+    private static final float ONE_CARD_FLICK_MIN_VELOCITY_DP = 120f;
     private static final float SNAP_DAMPING_RATIO = 1f;
     private static final float SNAP_STIFFNESS = 400f;
     private static final int FEED_ALIGNMENT_TOLERANCE_PX = 1;
@@ -74,12 +75,16 @@ public final class SnapFeedScrollPatch {
         return false; // Modified during patching.
     }
 
+    private static boolean isSnapEnabled() {
+        return Settings.SNAP_FEED_SCROLL.get() || OneCardFeedPatch.isEnabled();
+    }
+
     /**
      * Injection point. Called when the feed of a custom feed is composed.
      */
     public static void onCustomFeedListState(Object state) {
         try {
-            if (Settings.SNAP_FEED_SCROLL.get()) {
+            if (isSnapEnabled()) {
                 customFeedStates.put(state, Boolean.TRUE);
             }
         } catch (Exception ex) {
@@ -92,7 +97,7 @@ public final class SnapFeedScrollPatch {
      */
     public static void onPostListState(Object state) {
         try {
-            if (Settings.SNAP_FEED_SCROLL.get()) {
+            if (isSnapEnabled()) {
                 postListStates.put(state, Boolean.TRUE);
             }
         } catch (Exception ex) {
@@ -122,17 +127,22 @@ public final class SnapFeedScrollPatch {
      */
     public static Object getFlingBehavior(FlingAnimation fling, Object behavior, float velocity) {
         try {
-            if (!Settings.SNAP_FEED_SCROLL.get() || !(behavior instanceof DefaultFlingBehavior defaultBehavior)) {
-                return behavior;
-            }
-
-            final float density = Resources.getSystem().getDisplayMetrics().density;
-            if (Math.abs(velocity) < FLICK_MIN_VELOCITY_DP * density) {
+            if (!isSnapEnabled() || !(behavior instanceof DefaultFlingBehavior defaultBehavior)) {
                 return behavior;
             }
 
             Object scrollableState = fling.patch_getScrollableState();
             if (postListStates.containsKey(scrollableState)) {
+                return behavior;
+            }
+
+            final boolean oneCard = OneCardFeedPatch.isOneCardListState(scrollableState);
+            if (!oneCard && !Settings.SNAP_FEED_SCROLL.get()) {
+                return behavior;
+            }
+
+            final float density = Resources.getSystem().getDisplayMetrics().density;
+            if (!oneCard && Math.abs(velocity) < FLICK_MIN_VELOCITY_DP * density) {
                 return behavior;
             }
 
@@ -144,7 +154,8 @@ public final class SnapFeedScrollPatch {
                 state = feed.get();
                 contentOffsetTop = feed.contentOffsetTop;
                 customFeed = false;
-            } else if (customFeedStates.containsKey(scrollableState)) {
+            } else if (customFeedStates.containsKey(scrollableState)
+                    || (oneCard && scrollableState instanceof LazyListState)) {
                 state = (LazyListState) scrollableState;
                 contentOffsetTop = 0;
                 customFeed = true;
@@ -162,9 +173,12 @@ public final class SnapFeedScrollPatch {
 
             final int viewportStart = state.patch_getViewportStart();
             // Top of a post when the top bar is shown, and when it is hidden.
-            final int shownTop = viewportStart + Math.round(contentOffsetTop * density);
-            // Top bar of a custom feed is above the feed and does not hide.
-            final int hiddenTop = customFeed
+            final int shownTop = oneCard
+                    ? viewportStart + Math.max(Math.round(contentOffsetTop * density), Math.max(0, -viewportStart))
+                    : viewportStart + Math.round(contentOffsetTop * density);
+            // Top bar of a custom feed is above the feed and does not hide; One Card always aligns
+            // below the shown top bar so the top of the post is never clipped.
+            final int hiddenTop = customFeed || oneCard
                     ? shownTop
                     : viewportStart + SeeThroughStatusBarPatch.getFeedTopInset();
 
@@ -201,37 +215,55 @@ public final class SnapFeedScrollPatch {
 
             final int currentIndex = current.patch_getIndex();
             final int currentOffset = current.patch_getOffset();
+            final boolean isSlowRelease = oneCard
+                    && Math.abs(velocity) < ONE_CARD_FLICK_MIN_VELOCITY_DP * density;
             final int snapDistance;
-            if (velocity > 0f) {
+            if (isSlowRelease) {
                 LazyListItem nextItem = findItem(items, currentIndex + 1);
-                final int nextTop = nextItem != null
-                        ? nextItem.patch_getOffset()
-                        : currentOffset + current.patch_getSize() + layout.itemSpacing;
-                // A forward flick hides the top bar of the main feeds, so stop at the top of the feed.
-                snapDistance = nextTop - hiddenTop;
-            } else if (currentOffset < hiddenTop - FEED_ALIGNMENT_TOLERANCE_PX) {
-                // The current post is partly scrolled out of view: snap to its top below the shown top bar.
-                snapDistance = currentOffset - shownTop;
-            } else if (currentIndex == 0) {
-                return behavior;
-            } else {
-                final int previousIndex = currentIndex - 1;
-                LazyListItem previousItem = findItem(items, previousIndex);
-                final int sizeIndex = layout.itemSizes.indexOfKey(previousIndex);
-                if (previousItem != null) {
-                    snapDistance = previousItem.patch_getOffset() - shownTop;
-                } else if (sizeIndex >= 0) {
-                    final int previousTop = currentOffset - layout.itemSpacing - layout.itemSizes.valueAt(sizeIndex);
-                    snapDistance = previousTop - shownTop;
+                final int toCurrent = currentOffset - shownTop;
+                if (nextItem != null) {
+                    final int toNext = nextItem.patch_getOffset() - shownTop;
+                    snapDistance = Math.abs(toNext) < Math.abs(toCurrent) ? toNext : toCurrent;
                 } else {
-                    // Size of the previous post is unknown: jump to it.
-                    state.patch_requestScrollToItem(previousIndex, -shownTop);
-                    snapDistance = 0;
+                    snapDistance = toCurrent;
                 }
+                pendingSnapOffset = snapDistance;
+            } else {
+                if (velocity > 0f) {
+                    LazyListItem nextItem = findItem(items, currentIndex + 1);
+                    final int nextTop = nextItem != null
+                            ? nextItem.patch_getOffset()
+                            : currentOffset + current.patch_getSize() + layout.itemSpacing;
+                    // A forward flick hides the top bar of the main feeds, so stop at the top of the feed.
+                    snapDistance = nextTop - hiddenTop;
+                } else if (currentOffset < hiddenTop - FEED_ALIGNMENT_TOLERANCE_PX) {
+                    // The current post is partly scrolled out of view: snap to its top below the shown top bar.
+                    snapDistance = currentOffset - shownTop;
+                } else if (currentIndex == 0) {
+                    return behavior;
+                } else {
+                    final int previousIndex = currentIndex - 1;
+                    LazyListItem previousItem = findItem(items, previousIndex);
+                    final int sizeIndex = layout.itemSizes.indexOfKey(previousIndex);
+                    if (previousItem != null) {
+                        snapDistance = previousItem.patch_getOffset() - shownTop;
+                    } else if (sizeIndex >= 0) {
+                        final int previousTop = currentOffset - layout.itemSpacing - layout.itemSizes.valueAt(sizeIndex);
+                        snapDistance = previousTop - shownTop;
+                    } else {
+                        // Size of the previous post is unknown: jump to it.
+                        state.patch_requestScrollToItem(previousIndex, -shownTop);
+                        snapDistance = 0;
+                    }
+                }
+
+                // Never snap against the direction of the flick.
+                pendingSnapOffset = (velocity > 0f) == (snapDistance > 0) ? snapDistance : 0;
             }
 
-            // Never snap against the direction of the flick.
-            pendingSnapOffset = (velocity > 0f) == (snapDistance > 0) ? snapDistance : 0;
+            if (oneCard) {
+                OneCardFeedPatch.scheduleDockRefresh();
+            }
 
             Object snapBehavior = snapBehaviors.get(behavior);
             if (snapBehavior == null) {

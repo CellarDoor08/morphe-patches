@@ -357,6 +357,7 @@ public final class RoundedPostCardsPatch {
      * If the feed list being composed has stacked cards.
      */
     private static boolean isStackFeedList;
+    private static boolean isOneCardFeedList;
     private static boolean isDarkTheme;
     private static boolean isPureBlackTheme;
     private static boolean pureBlackUpdatePosted;
@@ -428,6 +429,10 @@ public final class RoundedPostCardsPatch {
      * @param modifier Modifier of the post unit, before its background is added.
      */
     public static Object getOuterModifier(Object modifier) {
+        if (OneCardFeedPatch.isCurrentPostOneCard()) {
+            pendingStackedCard = null;
+            return modifier;
+        }
         if (!ENABLED) {
             return modifier;
         }
@@ -471,7 +476,7 @@ public final class RoundedPostCardsPatch {
      * @param shape Background shape of the post unit.
      */
     public static Object getCardShape(Object shape) {
-        if (!ENABLED || CORNER_DP == 0) {
+        if (OneCardFeedPatch.isCurrentPostOneCard() || !ENABLED || CORNER_DP == 0) {
             return shape;
         }
 
@@ -489,7 +494,8 @@ public final class RoundedPostCardsPatch {
      * @param color Background color of the post unit, as a Compose Color.
      */
     public static long getCardColor(long color) {
-        if (!ENABLED || (color & COLOR_SPACE_MASK) != 0) {
+        final boolean oneCard = OneCardFeedPatch.isCurrentPostOneCard();
+        if ((!ENABLED && !oneCard) || (color & COLOR_SPACE_MASK) != 0) {
             return color;
         }
 
@@ -503,7 +509,10 @@ public final class RoundedPostCardsPatch {
         int green = Color.green(argb);
         int blue = Color.blue(argb);
         final double luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0;
-        updateThemeFlags(argb, luminance);
+        updateThemeFlags(argb, luminance, oneCard);
+        if (oneCard) {
+            return isDarkTheme ? COMPOSE_BLACK : color;
+        }
         if (CARD_STYLE != CardStyle.DEFAULT) {
             return color;
         }
@@ -526,6 +535,18 @@ public final class RoundedPostCardsPatch {
      * @param modifier Modifier of the post unit with its background.
      */
     public static Object clipCard(Object modifier) {
+        if (OneCardFeedPatch.isCurrentPostOneCard()) {
+            pendingStackedCard = null;
+            final String postKey = OneCardFeedPatch.consumePendingPostKey();
+            try {
+                // Keep the full post slot unclipped so AmbientCardLight can draw the tight glow
+                // and 1dp glass rim around the 16dp-inset media or text hero.
+                return AmbientCardLight.attachOneCard(modifier, postKey);
+            } catch (Exception ex) {
+                Logger.printException(() -> "clipCard oneCard failure", ex);
+                return modifier;
+            }
+        }
         if (!ENABLED) {
             return modifier;
         }
@@ -558,7 +579,7 @@ public final class RoundedPostCardsPatch {
      * the Ambient card style is active so each card samples its actual photo, video, or gallery.
      */
     public static Object trackTaggedModifier(Object modifier, @Nullable String tag) {
-        if (CARD_STYLE != CardStyle.AMBIENT || tag == null) {
+        if ((CARD_STYLE != CardStyle.AMBIENT && !OneCardFeedPatch.isEnabled()) || tag == null) {
             return modifier;
         }
 
@@ -574,19 +595,25 @@ public final class RoundedPostCardsPatch {
      * Injection point.
      */
     public static boolean hideDivider() {
-        return ENABLED;
+        return ENABLED || OneCardFeedPatch.isEnabled();
     }
 
     /**
      * Injection point. Called before the LazyColumn of a feed is composed.
      */
     public static void setFeedListType(@Nullable Enum<?> feedType) {
-        if (!STACKED) {
+        final boolean oneCardEnabled = OneCardFeedPatch.isEnabled();
+        if (!STACKED && !oneCardEnabled) {
             return;
         }
 
         try {
-            isStackFeedList = feedType != null && STACK_FEED_TYPES.contains(feedType.name());
+            isOneCardFeedList = oneCardEnabled && OneCardFeedPatch.isOneCardFeedType(feedType);
+            if (!STACKED) {
+                return;
+            }
+            isStackFeedList = !isOneCardFeedList
+                    && feedType != null && STACK_FEED_TYPES.contains(feedType.name());
             if (feedType == null || !POST_DETAIL_FEED_TYPE.equals(feedType.name())) {
                 isStackFeed = isStackFeedList;
             }
@@ -601,6 +628,16 @@ public final class RoundedPostCardsPatch {
      * @param modifier Modifier of the LazyColumn of a feed.
      */
     public static Object getFeedListModifier(Object modifier) {
+        if (isOneCardFeedList) {
+            try {
+                getPureBlackState();
+                Object list = OneCardFeedPatch.attachFeedBounds(modifier);
+                return AmbientCardLight.attachFeed(list);
+            } catch (Exception ex) {
+                Logger.printException(() -> "getFeedListModifier oneCard failure", ex);
+                return modifier;
+            }
+        }
         if (!ENABLED) {
             return modifier;
         }
@@ -650,13 +687,13 @@ public final class RoundedPostCardsPatch {
         return ((Modifier) modifier).patch_drawWithContent(FeedBackgroundDraw.INSTANCE);
     }
 
-    private static void updateThemeFlags(@ColorInt int argb, double luminance) {
+    private static void updateThemeFlags(@ColorInt int argb, double luminance, boolean forceBlackWhenDark) {
         isDarkTheme = luminance <= DARK_LUMINANCE;
-        if (CARD_STYLE == CardStyle.DEFAULT) {
+        if (CARD_STYLE == CardStyle.DEFAULT && !forceBlackWhenDark) {
             return;
         }
 
-        final boolean pureBlack = argb == Color.BLACK;
+        final boolean pureBlack = argb == Color.BLACK || (forceBlackWhenDark && isDarkTheme);
         if (pureBlack == isPureBlackTheme) {
             return;
         }
@@ -1351,12 +1388,13 @@ public final class RoundedPostCardsPatch {
      * Injection point.
      */
     public static void onMainActivityResumed(Activity activity) {
-        if (!STACKED && CARD_STYLE != CardStyle.AMBIENT) {
+        final boolean ambientActive = CARD_STYLE == CardStyle.AMBIENT || OneCardFeedPatch.isEnabled();
+        if (!STACKED && !ambientActive) {
             return;
         }
 
         try {
-            if (CARD_STYLE == CardStyle.AMBIENT) {
+            if (ambientActive) {
                 AmbientCardLight.onMainActivityResumed(activity);
             }
             if (STACKED) {

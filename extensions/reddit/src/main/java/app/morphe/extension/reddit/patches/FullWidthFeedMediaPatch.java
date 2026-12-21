@@ -49,13 +49,14 @@ public final class FullWidthFeedMediaPatch {
      * @return If full width feed media is enabled.
      */
     public static boolean isFullWidthEnabled() {
-        return Settings.FULL_WIDTH_FEED_MEDIA.get();
+        return Settings.FULL_WIDTH_FEED_MEDIA.get() || OneCardFeedPatch.shouldStripFeedMediaChrome();
     }
 
     /**
      * @return If full width media should also strip rounded corners and their outline.
      */
     private static boolean shouldRemoveRoundedCorners() {
+        if (OneCardFeedPatch.shouldStripFeedMediaChrome()) return true;
         if (!Settings.FULL_WIDTH_FEED_MEDIA.get()) return false;
         return !(isRoundedCornersSupported() && Settings.FULL_WIDTH_FEED_MEDIA_ROUNDED_CORNERS.get());
     }
@@ -66,7 +67,7 @@ public final class FullWidthFeedMediaPatch {
      * Whether media should keep its side padding and inset width.
      */
     public static boolean isMediaInsetEnabled(boolean original) {
-        return original && !Settings.FULL_WIDTH_FEED_MEDIA.get();
+        return original && !isFullWidthEnabled();
     }
 
     /**
@@ -86,7 +87,7 @@ public final class FullWidthFeedMediaPatch {
      * Media height is computed for the screen width minus this inset (in pixels).
      */
     public static int getMediaInset(int original) {
-        return Settings.FULL_WIDTH_FEED_MEDIA.get() ? 0 : original;
+        return isFullWidthEnabled() ? 0 : original;
     }
 
     /**
@@ -95,7 +96,7 @@ public final class FullWidthFeedMediaPatch {
      * Side padding of inset media, in dp.
      */
     public static float getMediaSidePadding(float original) {
-        return Settings.FULL_WIDTH_FEED_MEDIA.get() ? 0 : original;
+        return isFullWidthEnabled() ? 0 : original;
     }
 
     /**

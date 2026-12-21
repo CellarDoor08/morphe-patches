@@ -35,6 +35,7 @@ import app.morphe.extension.reddit.patches.HideVideosForYouShelfPatch;
 import app.morphe.extension.reddit.patches.HomeFeedTabsPatch;
 import app.morphe.extension.reddit.patches.KeepFeedPositionPatch;
 import app.morphe.extension.reddit.patches.KeywordFiltersPatch;
+import app.morphe.extension.reddit.patches.OneCardFeedPatch;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch;
 import app.morphe.extension.reddit.patches.SavedHomeTabPatch;
 import app.morphe.extension.reddit.patches.ShowFlairsInHomeFeedPatch;
@@ -73,6 +74,7 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                 SnapFeedScrollPatch.isPatchIncluded() ||
                 TabletGridFeedPatch.isPatchIncluded() ||
                 FullWidthFeedMediaPatch.isPatchIncluded() ||
+                OneCardFeedPatch.isPatchIncluded() ||
                 RoundedPostCardsPatch.isPatchIncluded() ||
                 CollapsedHeadersPatch.isPatchIncluded() ||
                 FeedMediaMaxHeightPatch.isPatchIncluded() ||
@@ -224,6 +226,13 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                         Settings.FULL_WIDTH_FEED_MEDIA_ROUNDED_CORNERS
                 ));
             }
+        }
+
+        if (OneCardFeedPatch.isPatchIncluded()) {
+            group.addPreference(new BooleanSettingPreference(
+                    context,
+                    Settings.ONE_CARD_FEED
+            ));
         }
 
         if (RoundedPostCardsPatch.isPatchIncluded()) {

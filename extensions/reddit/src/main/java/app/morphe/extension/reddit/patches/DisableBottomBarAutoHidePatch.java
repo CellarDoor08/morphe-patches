@@ -52,7 +52,8 @@ public final class DisableBottomBarAutoHidePatch {
      * @return The fraction of the navigation bar to show.
      */
     public static float getNavBarShownFraction(float fraction) {
-        final float shownFraction = isPatchIncluded() && Settings.DISABLE_BOTTOM_BAR_AUTO_HIDE.get()
+        final float shownFraction = isPatchIncluded()
+                && (Settings.DISABLE_BOTTOM_BAR_AUTO_HIDE.get() || OneCardFeedPatch.isEnabled())
                 ? NAV_BAR_FULLY_SHOWN
                 : fraction;
         navBarShownFraction = shownFraction;

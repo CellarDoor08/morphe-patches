@@ -190,13 +190,17 @@ public final class ShowPostTextInFeedPatch {
         return false;  // Modified during patching.
     }
 
+    private static boolean isEnabled() {
+        return Settings.SHOW_POST_TEXT_IN_FEED.get() || OneCardFeedPatch.isEnabled();
+    }
+
     /**
      * Injection point. Called when Reddit creates a post model.
      * The feed itself also creates post models without the text,
      * so an empty text does not mean the post has no text.
      */
     public static void rememberText(Link link) {
-        if (!Settings.SHOW_POST_TEXT_IN_FEED.get()) return;
+        if (!isEnabled()) return;
         try {
             String postId = link.getKindWithId();
             if (postId == null || postId.isEmpty()) return;
@@ -229,7 +233,7 @@ public final class ShowPostTextInFeedPatch {
      * before the post reads its sections.
      */
     public static void showPostText(Object section) {
-        if (!Settings.SHOW_POST_TEXT_IN_FEED.get()) return;
+        if (!isEnabled()) return;
         try {
             if (section instanceof PostSection post) {
                 showText(post);
@@ -246,7 +250,8 @@ public final class ShowPostTextInFeedPatch {
      *         below the media of the post.
      */
     public static Object addPostTextTopPadding(Object section, Object modifier) {
-        if (!Settings.SHOW_POST_TEXT_IN_FEED.get()) return modifier;
+        // In One card feed mode, the caption sits directly below the title, like a text post.
+        if (!Settings.SHOW_POST_TEXT_IN_FEED.get() || OneCardFeedPatch.isEnabled()) return modifier;
         try {
             if (!(section instanceof PreviewTextSection previewText)) return modifier;
 
@@ -343,8 +348,13 @@ public final class ShowPostTextInFeedPatch {
         if (plainText.isEmpty()) return;
 
         // Changed before the post reads its sections, so the feed shows the text.
-        final boolean added = post.patch_addPostText(plainText,
-                SeekBarPreference.clampToRange(Settings.POST_TEXT_IN_FEED_MAX_LINES));
+        int maxLines = SeekBarPreference.clampToRange(Settings.POST_TEXT_IN_FEED_MAX_LINES);
+        if (OneCardFeedPatch.isEnabled()) {
+            maxLines = Settings.SHOW_POST_TEXT_IN_FEED.get()
+                    ? Math.min(maxLines, OneCardFeedPatch.CAPTION_MAX_LINES)
+                    : OneCardFeedPatch.CAPTION_MAX_LINES;
+        }
+        final boolean added = post.patch_addPostText(plainText, maxLines);
         if (added) {
             synchronized (POSTS_WITH_ADDED_TEXT) {
                 POSTS_WITH_ADDED_TEXT.add(fullId);
