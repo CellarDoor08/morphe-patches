@@ -30,6 +30,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -143,7 +144,21 @@ final class OneCardFeedDock {
             return;
         }
         isSearchScreenShown = attached;
+        if (attached) {
+            OneCardFeedPatch.setNavBarHidden(false);
+        }
         updateVisibility();
+    }
+
+    static boolean isSearchScreenShown() {
+        return isSearchScreenShown;
+    }
+
+    static void onNavBarVisibilityChanged() {
+        Overlay overlay = overlayRef.get();
+        if (overlay != null) {
+            overlay.updateLayout(false, true);
+        }
     }
 
     static boolean isPostDetailPagerShown() {
@@ -414,8 +429,12 @@ final class OneCardFeedDock {
             }
         }
 
-        @SuppressWarnings("deprecation")
         void updateLayout(boolean sizeChanged) {
+            updateLayout(sizeChanged, false);
+        }
+
+        @SuppressWarnings("deprecation")
+        void updateLayout(boolean sizeChanged, boolean animateBottom) {
             final float density = getResources().getDisplayMetrics().density;
             if (density <= 0f) {
                 return;
@@ -453,7 +472,7 @@ final class OneCardFeedDock {
 
             final int belowOverlay = Math.max(0, rootHeight - overlayBottom);
             final int effectiveBottomInset = Math.max(0, sysBottom - belowOverlay);
-            final int navClearancePx = Math.round(GlassNavigationBarPatch.getBottomBarClearanceDp() * density);
+            final int navClearancePx = Math.round(OneCardFeedPatch.getEffectiveNavClearanceDp() * density);
             final int dockHeightPx = Math.round(OneCardFeedPatch.getDockHeightDp(rootHeight / density) * density);
             final int bottomMargin = effectiveBottomInset + navClearancePx;
 
@@ -469,8 +488,9 @@ final class OneCardFeedDock {
             }
 
             LayoutParams params = (LayoutParams) dockBar.getLayoutParams();
+            final int oldBottomMargin = params.bottomMargin;
             if (params.height != dockHeightPx
-                    || params.bottomMargin != bottomMargin
+                    || oldBottomMargin != bottomMargin
                     || params.leftMargin != leftMargin
                     || params.rightMargin != rightMargin) {
                 params.height = dockHeightPx;
@@ -480,6 +500,21 @@ final class OneCardFeedDock {
                 dockBar.setLayoutParams(params);
                 if (isInLayout()) {
                     post(dockBar::requestLayout);
+                }
+
+                dockBar.animate().cancel();
+                if (animateBottom && !sizeChanged && dockBar.getVisibility() == VISIBLE
+                        && oldBottomMargin != bottomMargin) {
+                    // Glide from the previous visual Y to the new target with zero per-frame layout.
+                    final float startOffset = dockBar.getTranslationY() + (bottomMargin - oldBottomMargin);
+                    dockBar.setTranslationY(startOffset);
+                    dockBar.animate()
+                            .translationY(0f)
+                            .setDuration(200L)
+                            .setInterpolator(new DecelerateInterpolator())
+                            .start();
+                } else {
+                    dockBar.setTranslationY(0f);
                 }
             }
 

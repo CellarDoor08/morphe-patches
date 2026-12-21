@@ -39,8 +39,7 @@ import app.morphe.extension.reddit.patches.PrivateBrowsingModePatch.PrivateBrows
 import app.morphe.extension.reddit.patches.QuickButtonsPatch.QuickButton;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientArea;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientColorMode;
-import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientSpeed;
-import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientSpread;
+import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientGlowTuningAvailability;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientStyleAvailability;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientTarget;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.CardStyle;
@@ -115,9 +114,9 @@ public class Settings extends BaseSettings {
     public static final EnumSetting<AmbientArea> FEED_CARDS_AMBIENT_AREA = new EnumSetting<>("morphe_feed_cards_ambient_area", AmbientArea.BOTH, new AmbientStyleAvailability());
     public static final EnumSetting<AmbientColorMode> FEED_CARDS_AMBIENT_COLOR_MODE = new EnumSetting<>("morphe_feed_cards_ambient_color_mode", AmbientColorMode.SINGLE, new AmbientStyleAvailability());
     public static final EnumSetting<AmbientTarget> FEED_CARDS_AMBIENT_TARGET = new EnumSetting<>("morphe_feed_cards_ambient_target", AmbientTarget.CENTER, new AmbientStyleAvailability());
-    public static final IntegerSetting FEED_CARDS_AMBIENT_INTENSITY = new IntegerSetting("morphe_feed_cards_ambient_intensity", 60, false, new AmbientStyleAvailability());
-    public static final EnumSetting<AmbientSpread> FEED_CARDS_AMBIENT_SPREAD = new EnumSetting<>("morphe_feed_cards_ambient_spread", AmbientSpread.MEDIUM, new AmbientStyleAvailability());
-    public static final EnumSetting<AmbientSpeed> FEED_CARDS_AMBIENT_SPEED = new EnumSetting<>("morphe_feed_cards_ambient_speed", AmbientSpeed.MEDIUM, new AmbientStyleAvailability());
+    public static final IntegerSetting FEED_CARDS_AMBIENT_INTENSITY = new IntegerSetting("morphe_feed_cards_ambient_intensity", 60, false, new AmbientGlowTuningAvailability());
+    public static final IntegerSetting FEED_CARDS_AMBIENT_SPREAD_DP = new IntegerSetting("morphe_feed_cards_ambient_spread_dp", 28, false, new AmbientGlowTuningAvailability());
+    public static final IntegerSetting FEED_CARDS_AMBIENT_SPEED_PERCENT = new IntegerSetting("morphe_feed_cards_ambient_speed_percent", 50, false, new AmbientGlowTuningAvailability());
     public static final IntegerSetting FEED_CARDS_CORNER = new IntegerSetting("morphe_feed_cards_corner", 16, true, parent(FEED_CARDS));
     public static final IntegerSetting FEED_CARDS_SPACING = new IntegerSetting("morphe_feed_cards_spacing", 8, true, parent(FEED_CARDS));
     public static final BooleanSetting FEED_CARDS_STACKED = new BooleanSetting("morphe_feed_cards_stacked", FALSE, true, parent(FEED_CARDS));
@@ -330,6 +329,8 @@ public class Settings extends BaseSettings {
     public static final BooleanSetting HIDE_START_A_COMMUNITY_SHELF = new BooleanSetting("morphe_hide_start_a_community_shelf", FALSE, true);
     public static final BooleanSetting SETTINGS_IN_SIDEBAR = new BooleanSetting("morphe_settings_in_sidebar", TRUE, true);
 
+    private static final StringSetting DEPRECATED_FEED_CARDS_AMBIENT_SPEED = new StringSetting("morphe_feed_cards_ambient_speed", "");
+    private static final StringSetting DEPRECATED_FEED_CARDS_AMBIENT_SPREAD = new StringSetting("morphe_feed_cards_ambient_spread", "");
     private static final BooleanSetting DEPRECATED_HIDE_ANSWERS_BUTTON = new BooleanSetting("morphe_hide_answers_button", FALSE, true);
     private static final BooleanSetting DEPRECATED_HIDE_CHAT_BUTTON = new BooleanSetting("morphe_hide_chat_button", FALSE, true);
     private static final BooleanSetting DEPRECATED_HIDE_CREATE_BUTTON = new BooleanSetting("morphe_hide_create_button", FALSE, true);
@@ -368,6 +369,10 @@ public class Settings extends BaseSettings {
                 1, 20, 1, ""));
         SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_AMBIENT_INTENSITY,
                 10, 100, 5, "%"));
+        SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_AMBIENT_SPREAD_DP,
+                0, 120, 4, "dp"));
+        SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_AMBIENT_SPEED_PERCENT,
+                0, 100, 5, "%"));
         SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_CORNER,
                 0, 28, 2, "dp"));
         SeekBarPreference.register(new SeekBarConfig(FEED_CARDS_SPACING,
@@ -393,6 +398,31 @@ public class Settings extends BaseSettings {
         if (DEPRECATED_REPOST_BUTTON_DOWNLOAD.get()) {
             QUICK_BUTTON_1.save(QuickButton.DOWNLOAD);
             DEPRECATED_REPOST_BUTTON_DOWNLOAD.resetToDefault();
+        }
+
+        String oldAmbientSpread = DEPRECATED_FEED_CARDS_AMBIENT_SPREAD.get();
+        if (!oldAmbientSpread.isEmpty()) {
+            if (FEED_CARDS_AMBIENT_SPREAD_DP.isSetToDefault()) {
+                if ("NARROW".equals(oldAmbientSpread)) {
+                    FEED_CARDS_AMBIENT_SPREAD_DP.save(32);
+                } else if ("WIDE".equals(oldAmbientSpread)) {
+                    FEED_CARDS_AMBIENT_SPREAD_DP.save(112);
+                } else if ("MEDIUM".equals(oldAmbientSpread) && !ONE_CARD_FEED.get()) {
+                    FEED_CARDS_AMBIENT_SPREAD_DP.save(64);
+                }
+            }
+            DEPRECATED_FEED_CARDS_AMBIENT_SPREAD.resetToDefault();
+        }
+        String oldAmbientSpeed = DEPRECATED_FEED_CARDS_AMBIENT_SPEED.get();
+        if (!oldAmbientSpeed.isEmpty()) {
+            if (FEED_CARDS_AMBIENT_SPEED_PERCENT.isSetToDefault()) {
+                if ("SLOW".equals(oldAmbientSpeed)) {
+                    FEED_CARDS_AMBIENT_SPEED_PERCENT.save(15);
+                } else if ("FAST".equals(oldAmbientSpeed)) {
+                    FEED_CARDS_AMBIENT_SPEED_PERCENT.save(90);
+                }
+            }
+            DEPRECATED_FEED_CARDS_AMBIENT_SPEED.resetToDefault();
         }
 
         // Hide button switches were replaced by the navigation bar editor.

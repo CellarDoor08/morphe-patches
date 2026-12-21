@@ -260,13 +260,13 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.FEED_CARDS_AMBIENT_INTENSITY
             ));
-            addIndentedPreference(group, new CustomDialogListPreference(
+            addIndentedPreference(group, new SeekBarSettingPreference(
                     context,
-                    Settings.FEED_CARDS_AMBIENT_SPREAD
+                    Settings.FEED_CARDS_AMBIENT_SPREAD_DP
             ));
-            addIndentedPreference(group, new CustomDialogListPreference(
+            addIndentedPreference(group, new SeekBarSettingPreference(
                     context,
-                    Settings.FEED_CARDS_AMBIENT_SPEED
+                    Settings.FEED_CARDS_AMBIENT_SPEED_PERCENT
             ));
             addIndentedPreference(group, new SeekBarSettingPreference(
                     context,

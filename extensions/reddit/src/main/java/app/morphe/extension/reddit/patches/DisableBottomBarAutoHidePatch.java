@@ -13,6 +13,8 @@ import androidx.annotation.Nullable;
 
 import com.reddit.launch.bottomnav.BottomNavScreen;
 
+import java.lang.ref.WeakReference;
+
 import app.morphe.extension.reddit.settings.Settings;
 import app.morphe.extension.shared.Logger;
 
@@ -28,8 +30,10 @@ public final class DisableBottomBarAutoHidePatch {
     }
 
     static final float NAV_BAR_FULLY_SHOWN = 1f;
+    static final float NAV_BAR_HIDDEN = 0f;
 
     private static float navBarShownFraction = NAV_BAR_FULLY_SHOWN;
+    private static WeakReference<BottomNavScreenAccess> bottomNavScreenRef = new WeakReference<>(null);
 
     /**
      * If the current screen shows the navigation bar.
@@ -52,12 +56,33 @@ public final class DisableBottomBarAutoHidePatch {
      * @return The fraction of the navigation bar to show.
      */
     public static float getNavBarShownFraction(float fraction) {
-        final float shownFraction = isPatchIncluded()
-                && (Settings.DISABLE_BOTTOM_BAR_AUTO_HIDE.get() || OneCardFeedPatch.isEnabled())
-                ? NAV_BAR_FULLY_SHOWN
-                : fraction;
+        final float shownFraction;
+        if (isPatchIncluded() && OneCardFeedPatch.isControllingNavBar()) {
+            shownFraction = OneCardFeedPatch.isNavBarHidden() ? NAV_BAR_HIDDEN : NAV_BAR_FULLY_SHOWN;
+        } else if (isPatchIncluded() && Settings.DISABLE_BOTTOM_BAR_AUTO_HIDE.get()) {
+            shownFraction = NAV_BAR_FULLY_SHOWN;
+        } else {
+            shownFraction = fraction;
+        }
         navBarShownFraction = shownFraction;
         return shownFraction;
+    }
+
+    /**
+     * Smoothly shows or hides the bottom navigation bar on the attached {@link BottomNavScreen}.
+     */
+    static void setNavBarShown(boolean shown) {
+        if (!isPatchIncluded()) {
+            return;
+        }
+        try {
+            BottomNavScreenAccess screen = bottomNavScreenRef.get();
+            if (screen != null) {
+                screen.patch_setNavBarShownFraction(shown ? NAV_BAR_FULLY_SHOWN : NAV_BAR_HIDDEN);
+            }
+        } catch (Exception ex) {
+            Logger.printException(() -> "setNavBarShown failure", ex);
+        }
     }
 
     /**
@@ -73,13 +98,21 @@ public final class DisableBottomBarAutoHidePatch {
      * Injection point.
      */
     public static void onScreenAttached(Object screen, @Nullable View view) {
-        if (!Settings.SWIPE_BOTTOM_BAR.get()) {
+        final boolean swipeEnabled = Settings.SWIPE_BOTTOM_BAR.get();
+        final boolean oneCardEnabled = OneCardFeedPatch.isEnabled();
+        if (!swipeEnabled && !oneCardEnabled) {
             return;
         }
 
         try {
-            if (screen instanceof BottomNavScreen && view != null) {
-                BottomBarSwipeGesture.onBottomNavAttached((BottomNavScreenAccess) screen, view);
+            if (screen instanceof BottomNavScreen) {
+                BottomNavScreenAccess access = (BottomNavScreenAccess) screen;
+                if (oneCardEnabled) {
+                    bottomNavScreenRef = new WeakReference<>(access);
+                }
+                if (swipeEnabled && view != null) {
+                    BottomBarSwipeGesture.onBottomNavAttached(access, view);
+                }
             }
         } catch (Exception ex) {
             Logger.printException(() -> "onScreenAttached failure", ex);

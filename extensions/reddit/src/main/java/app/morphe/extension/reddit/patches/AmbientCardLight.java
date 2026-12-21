@@ -59,7 +59,6 @@ import java.util.Map;
 
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientArea;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientColorMode;
-import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientSpeed;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.AmbientTarget;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.CardModifier;
 import app.morphe.extension.reddit.patches.RoundedPostCardsPatch.LayoutCoordinates;
@@ -296,12 +295,34 @@ final class AmbientCardLight {
         return ((Modifier) result).patch_drawWithContent(new CardInnerDraw(handle));
     }
 
+    static final int ONE_CARD_ROLE_MEDIA = 0;
+    static final int ONE_CARD_ROLE_TEXT = 1;
+    static final int ONE_CARD_ROLE_CONTENT = 2;
+    static final int ONE_CARD_ROLE_FOOTER = 3;
+
+    private static final int SLOWEST_SAMPLE_MS = 1200;
+    private static final int FASTEST_SAMPLE_MS = 100;
+    private static final int SLOWEST_FADE_MS = 1500;
+    private static final int FASTEST_FADE_MS = 120;
+
     /**
-     * Tracks the exact framed media Box (or a text-only post's title/body Box) of a One Card post.
+     * Tracks a One Card post's section Box (media hero, text hero, link/title content, or footer).
      */
-    static Object trackOneCardHero(Object modifier, boolean isMedia) {
-        return ((CardModifier) modifier).patch_onGloballyPositioned(
-                isMedia ? OneCardHeroCallback.MEDIA : OneCardHeroCallback.TEXT);
+    static Object trackOneCardNode(Object modifier, int role) {
+        OneCardHeroCallback callback = switch (role) {
+            case ONE_CARD_ROLE_MEDIA -> OneCardHeroCallback.MEDIA;
+            case ONE_CARD_ROLE_TEXT -> OneCardHeroCallback.TEXT;
+            case ONE_CARD_ROLE_CONTENT -> OneCardHeroCallback.CONTENT;
+            default -> OneCardHeroCallback.FOOTER;
+        };
+        return ((CardModifier) modifier).patch_onGloballyPositioned(callback);
+    }
+
+    /**
+     * Requests a redraw of tracked cards on the next main-thread turn.
+     */
+    static void requestRedraw() {
+        postDrawBump();
     }
 
     /**
@@ -346,16 +367,38 @@ final class AmbientCardLight {
                 : Settings.FEED_CARDS_AMBIENT_TARGET.get();
     }
 
-    private static AmbientSpeed getEffectiveSpeed() {
-        return OneCardFeedPatch.isEnabled()
-                ? AmbientSpeed.MEDIUM
-                : Settings.FEED_CARDS_AMBIENT_SPEED.get();
+    static float getConfiguredSpreadDp() {
+        return SeekBarPreference.clampToRange(Settings.FEED_CARDS_AMBIENT_SPREAD_DP);
     }
 
     private static float getEffectiveSpreadDp() {
         return OneCardFeedPatch.isEnabled()
-                ? ONE_CARD_GLOW_SPREAD_DP
-                : Settings.FEED_CARDS_AMBIENT_SPREAD.get().dp;
+                ? OneCardFeedPatch.getEffectiveGlowSpreadDp()
+                : getConfiguredSpreadDp();
+    }
+
+    private static int getEffectiveSampleMillis() {
+        return computeSampleMillis(SeekBarPreference.clampToRange(Settings.FEED_CARDS_AMBIENT_SPEED_PERCENT));
+    }
+
+    private static int getEffectiveFadeMillis() {
+        return computeFadeMillis(SeekBarPreference.clampToRange(Settings.FEED_CARDS_AMBIENT_SPEED_PERCENT));
+    }
+
+    /**
+     * Maps the 0..100% speed slider smoothly (exponentially) so 50% matches the old Medium pace.
+     */
+    static int computeSampleMillis(int speedPercent) {
+        return interpolateMillis(SLOWEST_SAMPLE_MS, FASTEST_SAMPLE_MS, speedPercent);
+    }
+
+    static int computeFadeMillis(int speedPercent) {
+        return interpolateMillis(SLOWEST_FADE_MS, FASTEST_FADE_MS, speedPercent);
+    }
+
+    private static int interpolateMillis(int slowestMs, int fastestMs, int speedPercent) {
+        final double t = clamp(speedPercent, 0, 100) / 100.0;
+        return (int) Math.round(slowestMs * Math.pow((double) fastestMs / slowestMs, t));
     }
 
     /**
@@ -691,7 +734,7 @@ final class AmbientCardLight {
     // region Middle-card focus selection.
 
     private static int getFocusFadeMillis() {
-        final int scaled = Math.round(getEffectiveSpeed().fadeMillis * FOCUS_FADE_SCALE);
+        final int scaled = Math.round(getEffectiveFadeMillis() * FOCUS_FADE_SCALE);
         return clamp(scaled, MIN_FOCUS_FADE_MS, MAX_FOCUS_FADE_MS);
     }
 
@@ -739,6 +782,9 @@ final class AmbientCardLight {
         if (newlyFocused) {
             chosen.stir();
             wakeSampler(INITIAL_SAMPLE_DELAY_MS);
+            if (chosen.isOneCard) {
+                OneCardFeedPatch.onCardFocused(chosen.postKey);
+            }
         }
         return changed;
     }
@@ -861,19 +907,19 @@ final class AmbientCardLight {
                 return;
             }
 
-            AmbientSpeed speed = getEffectiveSpeed();
+            final int sampleMs = getEffectiveSampleMillis();
             final boolean centerOnly = getEffectiveTarget() == AmbientTarget.CENTER;
             Activity activity = getMainActivity();
             Window window = getSampleableWindow(activity);
             if (window == null) {
-                wakeSampler(speed.sampleMillis);
+                wakeSampler(sampleMs);
                 return;
             }
 
             View decorView = window.getDecorView();
             computeVisibleWindowRect(decorView, SCRATCH_WINDOW_RECT);
             if (SCRATCH_WINDOW_RECT.isEmpty()) {
-                wakeSampler(speed.sampleMillis);
+                wakeSampler(sampleMs);
                 return;
             }
 
@@ -885,7 +931,7 @@ final class AmbientCardLight {
                 if (sampled >= MAX_LIGHTS) {
                     break;
                 }
-                final long wait = sampleCard(window, light, videoViews, speed, centerOnly, now);
+                final long wait = sampleCard(window, light, videoViews, sampleMs, centerOnly, now);
                 if (wait >= 0L) {
                     sampled++;
                     nextDelay = Math.min(nextDelay, wait);
@@ -893,9 +939,9 @@ final class AmbientCardLight {
             }
 
             if (sampled == 0) {
-                nextDelay = speed.sampleMillis;
+                nextDelay = sampleMs;
             }
-            wakeSampler(Math.max(speed.sampleMillis, Math.min(nextDelay, LONGEST_REST_MS)));
+            wakeSampler(Math.max(sampleMs, Math.min(nextDelay, LONGEST_REST_MS)));
         } catch (Exception ex) {
             Logger.printException(() -> "AmbientCardLight sample tick failure", ex);
         }
@@ -941,7 +987,7 @@ final class AmbientCardLight {
      * @return Suggested delay until this card should be checked again, or -1 if skipped.
      */
     private static long sampleCard(Window window, CardLight light, List<View> videoViews,
-                                   AmbientSpeed speed, boolean centerOnly, long now) {
+                                   int sampleMs, boolean centerOnly, long now) {
         if (!light.coordinates.patch_isAttached() || light.isHiddenOrStacked()) {
             return -1L;
         }
@@ -971,7 +1017,7 @@ final class AmbientCardLight {
         }
 
         if (light.asking) {
-            return speed.sampleMillis;
+            return sampleMs;
         }
 
         final boolean moved = cardRect.left != light.lastSampleX || cardRect.top != light.lastSampleY;
@@ -985,7 +1031,7 @@ final class AmbientCardLight {
         // card its first sample right away.
         if (light.seen != null) {
             if (moved) {
-                return speed.sampleMillis;
+                return sampleMs;
             }
             if (now < light.restUntil) {
                 return light.restUntil - now;
@@ -998,7 +1044,7 @@ final class AmbientCardLight {
         } else {
             samplePlainCard(window, light, cardRect, visibleCard, videoViews);
         }
-        return speed.sampleMillis;
+        return sampleMs;
     }
 
     private static void sampleMediaCard(Window window, CardLight light, LayoutCoordinates media,
@@ -1621,8 +1667,6 @@ final class AmbientCardLight {
 
     // region Rounded-rectangle glow drawing.
 
-    private static final float ONE_CARD_GLOW_SPREAD_DP = 28f;
-    private static final float ONE_CARD_GLOW_STRENGTH = 0.65f;
     private static final float ONE_CARD_FALLBACK_SCALE = 0.72f;
     private static final float ONE_CARD_RIM_WIDTH_DP = 1f;
     private static final float[] ONE_CARD_RIM_STOPS = { 0f, 0.40f, 0.65f, 1f };
@@ -1638,9 +1682,6 @@ final class AmbientCardLight {
     }
 
     private static int getConfiguredStrength() {
-        if (OneCardFeedPatch.isEnabled()) {
-            return Math.round(255f * ONE_CARD_GLOW_STRENGTH);
-        }
         final int percent = SeekBarPreference.clampToRange(Settings.FEED_CARDS_AMBIENT_INTENSITY);
         return Math.round(255f * percent / 100f);
     }
@@ -1674,7 +1715,7 @@ final class AmbientCardLight {
 
         final float cornerPx = Math.min(OneCardFeedPatch.HERO_CORNER_DP * density,
                 Math.min(SCRATCH_HERO_RECT.width(), SCRATCH_HERO_RECT.height()) * 0.5f);
-        final float spreadPx = ONE_CARD_GLOW_SPREAD_DP * density;
+        final float spreadPx = OneCardFeedPatch.getEffectiveGlowSpreadDp() * density;
         final float scale = light.isFallbackGlow ? ONE_CARD_FALLBACK_SCALE : 1f;
         final int alpha = light.hasColor
                 ? Math.round(getConfiguredStrength() * scale * light.colorAlpha * light.focusAlpha)
@@ -1684,7 +1725,7 @@ final class AmbientCardLight {
         final int saved = canvas.save();
         canvas.clipRect(0f, 0f, cardWidth, cardHeight);
         try {
-            if (alpha > 0) {
+            if (alpha > 0 && spreadPx > 0f) {
                 drawRoundedOuterGlow(canvas, light, SCRATCH_HERO_RECT, cornerPx, spreadPx, alpha);
             }
             if (!isMediaHero && RoundedPostCardsPatch.isDarkTheme()) {
@@ -1739,6 +1780,60 @@ final class AmbientCardLight {
             canvas.drawRoundRect(left, top, right, bottom, cornerPx, cornerPx, ONE_CARD_RIM_PAINT);
         } finally {
             ONE_CARD_RIM_PAINT.setShader(null);
+        }
+    }
+
+    /**
+     * Draws the optional second "Top comment" card in the exact open vertical band between the
+     * post's content (plus its ambient glow) and its footer action bar.
+     */
+    private static void drawOneCardTopComment(ContentDrawScope scope, CardLight light, boolean hasHero) {
+        if (!OneCardFeedPatch.isTopCommentEligiblePost(light.postKey)) {
+            return;
+        }
+        OneCardTopComment.TopComment comment = OneCardTopComment.getCached(light.postKey);
+        if (comment == null) {
+            return;
+        }
+        final long size = scope.patch_getSize();
+        final float cardWidth = unpackFirst(size);
+        final float cardHeight = unpackSecond(size);
+        final float density = ComposeUtils.getDensity();
+        if (cardWidth <= 0f || cardHeight <= 0f || density <= 0f) {
+            return;
+        }
+
+        final float gapAbovePx = OneCardTopComment.GAP_ABOVE_DP * density;
+        float availTop = Float.NEGATIVE_INFINITY;
+        if (hasHero) {
+            final float spreadPx = OneCardFeedPatch.getEffectiveGlowSpreadDp() * density;
+            availTop = SCRATCH_HERO_RECT.bottom + spreadPx + gapAbovePx;
+        }
+        final float contentBottom = light.computeOneCardContentBottom();
+        if (!Float.isNaN(contentBottom)) {
+            availTop = Math.max(availTop, contentBottom + gapAbovePx);
+        }
+        final float footerTop = light.computeOneCardFooterTop();
+        if (Float.isInfinite(availTop) || Float.isNaN(footerTop)) {
+            return;
+        }
+
+        final float availBottom = Math.min(cardHeight, footerTop - OneCardTopComment.GAP_BELOW_DP * density);
+        final float sideMarginPx = OneCardFeedPatch.SIDE_MARGIN_DP * density;
+        final boolean isDark = RoundedPostCardsPatch.isDarkTheme();
+        final int baseRgb = light.hasColor ? light.singleCurrent : getFallbackGray(isDark);
+        final int accentRgb = isDark
+                ? CardLight.mixRgb(baseRgb, 0x00FFFFFF, 0.22f)
+                : CardLight.mixRgb(baseRgb, 0x00000000, 0.15f);
+
+        Canvas canvas = scope.patch_getCanvas().patch_getNativeCanvas();
+        final int saved = canvas.save();
+        canvas.clipRect(0f, 0f, cardWidth, cardHeight);
+        try {
+            OneCardTopComment.drawCard(canvas, sideMarginPx, availTop,
+                    cardWidth - sideMarginPx, availBottom, comment, accentRgb, isDark, density);
+        } finally {
+            canvas.restoreToCount(saved);
         }
     }
 
@@ -2269,6 +2364,8 @@ final class AmbientCardLight {
         private final List<LayoutCoordinates> mediaNodes = new ArrayList<>(1);
         private final List<LayoutCoordinates> oneCardMediaNodes = new ArrayList<>(1);
         private final List<LayoutCoordinates> oneCardTextNodes = new ArrayList<>(2);
+        private final List<LayoutCoordinates> oneCardContentNodes = new ArrayList<>(2);
+        private final List<LayoutCoordinates> oneCardFooterNodes = new ArrayList<>(1);
 
         float lastRelX = Float.NaN;
         float lastRelY = Float.NaN;
@@ -2352,15 +2449,20 @@ final class AmbientCardLight {
             return true;
         }
 
-        boolean addOneCardHero(LayoutCoordinates node, boolean isMedia) {
-            List<LayoutCoordinates> target = isMedia ? oneCardMediaNodes : oneCardTextNodes;
+        boolean addOneCardNode(LayoutCoordinates node, int role) {
+            List<LayoutCoordinates> target = switch (role) {
+                case ONE_CARD_ROLE_MEDIA -> oneCardMediaNodes;
+                case ONE_CARD_ROLE_TEXT -> oneCardTextNodes;
+                case ONE_CARD_ROLE_CONTENT -> oneCardContentNodes;
+                default -> oneCardFooterNodes;
+            };
             for (int i = 0; i < target.size(); i++) {
                 if (target.get(i) == node) {
                     return false;
                 }
             }
             target.add(node);
-            if (isMedia) {
+            if (role == ONE_CARD_ROLE_MEDIA) {
                 stir();
             }
             return true;
@@ -2370,6 +2472,8 @@ final class AmbientCardLight {
             pruneDetached(mediaNodes);
             pruneDetached(oneCardMediaNodes);
             pruneDetached(oneCardTextNodes);
+            pruneDetached(oneCardContentNodes);
+            pruneDetached(oneCardFooterNodes);
         }
 
         private static void pruneDetached(List<LayoutCoordinates> nodes) {
@@ -2383,6 +2487,38 @@ final class AmbientCardLight {
         @Nullable
         LayoutCoordinates findOneCardMedia() {
             return findLargestNode(oneCardMediaNodes, 1f);
+        }
+
+        float computeOneCardContentBottom() {
+            float maxBottom = Float.NEGATIVE_INFINITY;
+            for (int i = oneCardContentNodes.size() - 1; i >= 0; i--) {
+                LayoutCoordinates node = oneCardContentNodes.get(i);
+                if (!node.patch_isAttached()) {
+                    oneCardContentNodes.remove(i);
+                    continue;
+                }
+                if (getRelativeRect(coordinates, node, SCRATCH_MEDIA_RECT)
+                        && SCRATCH_MEDIA_RECT.height() > 0f) {
+                    maxBottom = Math.max(maxBottom, SCRATCH_MEDIA_RECT.bottom);
+                }
+            }
+            return Float.isInfinite(maxBottom) ? Float.NaN : maxBottom;
+        }
+
+        float computeOneCardFooterTop() {
+            float minTop = Float.POSITIVE_INFINITY;
+            for (int i = oneCardFooterNodes.size() - 1; i >= 0; i--) {
+                LayoutCoordinates node = oneCardFooterNodes.get(i);
+                if (!node.patch_isAttached()) {
+                    oneCardFooterNodes.remove(i);
+                    continue;
+                }
+                if (getRelativeRect(coordinates, node, SCRATCH_MEDIA_RECT)
+                        && SCRATCH_MEDIA_RECT.height() > 0f) {
+                    minTop = Math.min(minTop, SCRATCH_MEDIA_RECT.top);
+                }
+            }
+            return Float.isInfinite(minTop) ? Float.NaN : minTop;
         }
 
         boolean computeOneCardTextRect(float cardWidth, float cardHeight, float sideMarginPx, RectF out) {
@@ -2461,7 +2597,7 @@ final class AmbientCardLight {
             if (unchangedCount < STEADY_SAMPLES || hasVideo) {
                 return;
             }
-            final int sampleMs = getEffectiveSpeed().sampleMillis;
+            final int sampleMs = getEffectiveSampleMillis();
             final long wait = (long) sampleMs << Math.min(unchangedCount - STEADY_SAMPLES + 1, 8);
             // Keep checking a still-loading media card at least once a second so it switches from
             // fallback gray to its real photo color promptly once decoded.
@@ -2488,7 +2624,7 @@ final class AmbientCardLight {
             lastColorMode = AmbientColorMode.SINGLE;
             singleShown = masked;
             colorFadeStartMs = now;
-            colorFadeDurationMs = getEffectiveSpeed().fadeMillis;
+            colorFadeDurationMs = getEffectiveFadeMillis();
             colorFading = true;
             blendColor(now);
         }
@@ -2515,7 +2651,7 @@ final class AmbientCardLight {
             System.arraycopy(target, 0, edgeShown, 0, SAMPLE_COUNT);
             singleCurrent = averageRgb(edgeCurrent);
             colorFadeStartMs = now;
-            colorFadeDurationMs = getEffectiveSpeed().fadeMillis;
+            colorFadeDurationMs = getEffectiveFadeMillis();
             colorFading = true;
             blendColor(now);
         }
@@ -2755,11 +2891,14 @@ final class AmbientCardLight {
                     final int width = unpackWidth(size);
                     final int height = unpackHeight(size);
 
-                    final boolean moved = Float.isNaN(light.lastRelY)
+                    final float prevRelY = light.lastRelY;
+                    final int prevWidth = light.lastWidth;
+                    final int prevHeight = light.lastHeight;
+                    final boolean moved = Float.isNaN(prevRelY)
                             || Math.abs(relX - light.lastRelX) >= MIN_POSITION_DELTA_PX
-                            || Math.abs(relY - light.lastRelY) >= MIN_POSITION_DELTA_PX
-                            || width != light.lastWidth
-                            || height != light.lastHeight;
+                            || Math.abs(relY - prevRelY) >= MIN_POSITION_DELTA_PX
+                            || width != prevWidth
+                            || height != prevHeight;
                     if (moved) {
                         light.lastRelX = relX;
                         light.lastRelY = relY;
@@ -2769,16 +2908,21 @@ final class AmbientCardLight {
                         light.stir();
                         markScrollDirty();
                         if (handle.isOneCard) {
+                            if (!isNew && !Float.isNaN(prevRelY)
+                                    && width == prevWidth && height == prevHeight
+                                    && stage.focusedCard == light) {
+                                OneCardFeedPatch.onCardScrolled(relY - prevRelY);
+                            }
                             OneCardFeedPatch.onCardPositioned();
                         }
                         if (centerOnly) {
                             scheduleFocusUpdate();
                             if (stage.focusedCard == light) {
-                                wakeSampler(getEffectiveSpeed().sampleMillis);
+                                wakeSampler(getEffectiveSampleMillis());
                             }
                         } else {
                             wakeSampler(isNew ? INITIAL_SAMPLE_DELAY_MS
-                                    : getEffectiveSpeed().sampleMillis);
+                                    : getEffectiveSampleMillis());
                         }
                     }
                 } else if (isNew) {
@@ -2828,18 +2972,27 @@ final class AmbientCardLight {
                     Logger.printException(() -> "AmbientCardLight CardInnerDraw rim failure", ex);
                 }
             }
+            if (light != null && light.isOneCard) {
+                try {
+                    drawOneCardTopComment(scope, light, drawOneCardRim);
+                } catch (Exception ex) {
+                    Logger.printException(() -> "AmbientCardLight CardInnerDraw comment failure", ex);
+                }
+            }
             return null;
         }
     }
 
     private static final class OneCardHeroCallback implements Function1<LayoutCoordinates, Object> {
-        private static final OneCardHeroCallback MEDIA = new OneCardHeroCallback(true);
-        private static final OneCardHeroCallback TEXT = new OneCardHeroCallback(false);
+        private static final OneCardHeroCallback MEDIA = new OneCardHeroCallback(ONE_CARD_ROLE_MEDIA);
+        private static final OneCardHeroCallback TEXT = new OneCardHeroCallback(ONE_CARD_ROLE_TEXT);
+        private static final OneCardHeroCallback CONTENT = new OneCardHeroCallback(ONE_CARD_ROLE_CONTENT);
+        private static final OneCardHeroCallback FOOTER = new OneCardHeroCallback(ONE_CARD_ROLE_FOOTER);
 
-        private final boolean isMedia;
+        private final int role;
 
-        private OneCardHeroCallback(boolean isMedia) {
-            this.isMedia = isMedia;
+        private OneCardHeroCallback(int role) {
+            this.role = role;
         }
 
         @Override
@@ -2849,9 +3002,11 @@ final class AmbientCardLight {
                     return null;
                 }
                 CardLight owner = findOwningCard(coordinates);
-                if (owner != null && owner.addOneCardHero(coordinates, isMedia)) {
+                if (owner != null && owner.addOneCardNode(coordinates, role)) {
                     postDrawBump();
-                    wakeSampler(INITIAL_SAMPLE_DELAY_MS);
+                    if (role == ONE_CARD_ROLE_MEDIA || role == ONE_CARD_ROLE_TEXT) {
+                        wakeSampler(INITIAL_SAMPLE_DELAY_MS);
+                    }
                 }
             } catch (Exception ex) {
                 Logger.printException(() -> "AmbientCardLight OneCardHeroCallback failure", ex);

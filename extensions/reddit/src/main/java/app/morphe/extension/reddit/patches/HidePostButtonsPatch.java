@@ -90,6 +90,9 @@ public final class HidePostButtonsPatch {
      * Injection point. Called with the vote state of a post, before its action bar is shown.
      */
     public static void setVoteButtonsHidden(Object state) {
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            return;
+        }
         if (Settings.HIDE_POST_VOTE_BUTTONS.get()) {
             ((HideableState) state).patch_setHidden(true);
         }
@@ -99,7 +102,7 @@ public final class HidePostButtonsPatch {
      * Injection point. Called with the comment button of a post, before its action bar is shown.
      */
     public static void setCommentButtonHidden(Object state) {
-        if (Settings.HIDE_POST_COMMENT_BUTTON.get()) {
+        if (Settings.HIDE_POST_COMMENT_BUTTON.get() || OneCardFeedPatch.isComposingOneCardActionBar()) {
             ((HideableState) state).patch_setHidden(true);
         }
     }
@@ -111,7 +114,9 @@ public final class HidePostButtonsPatch {
      */
     @Nullable
     public static Object getAwardButton(@Nullable Object button) {
-        return Settings.HIDE_POST_AWARD_BUTTON.get() ? null : button;
+        return Settings.HIDE_POST_AWARD_BUTTON.get() || OneCardFeedPatch.isComposingOneCardActionBar()
+                ? null
+                : button;
     }
 
     /**
@@ -119,6 +124,10 @@ public final class HidePostButtonsPatch {
      */
     @Nullable
     public static Object getRepostButton(@Nullable Object state) {
+        // Keep repost intact so QuickButtonsPatch can replace it with Save inside the action bar.
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            return state;
+        }
         return Settings.HIDE_POST_REPOST_BUTTON.get() ? null : state;
     }
 
@@ -127,6 +136,10 @@ public final class HidePostButtonsPatch {
      */
     @Nullable
     public static Object getShareButton(@Nullable Object state) {
+        // Keep share intact so QuickButtonsPatch can build Save if repost is absent, then hide slot 2.
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            return state;
+        }
         if (Settings.HIDE_POST_SHARE_BUTTON.get()) {
             return null;
         }
@@ -146,6 +159,9 @@ public final class HidePostButtonsPatch {
      * Injection point.
      */
     public static boolean hideScore(boolean original) {
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            return original;
+        }
         return original || Settings.HIDE_POST_VOTE_COUNT.get();
     }
 
@@ -154,7 +170,9 @@ public final class HidePostButtonsPatch {
      */
     @Nullable
     public static Object getModButton(@Nullable Object state) {
-        return Settings.HIDE_POST_MOD_BUTTON.get() ? null : state;
+        return Settings.HIDE_POST_MOD_BUTTON.get() || OneCardFeedPatch.isComposingOneCardActionBar()
+                ? null
+                : state;
     }
 
     private static boolean areVoteAndCommentButtonsHidden() {
@@ -167,6 +185,9 @@ public final class HidePostButtonsPatch {
      * @return If the action bar of a post is not shown, as all of its buttons are hidden.
      */
     public static boolean hideActionBar(@Nullable Object repost, @Nullable Object share, @Nullable Object mod) {
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            return false;
+        }
         return repost == null && share == null && mod == null && areVoteAndCommentButtonsHidden();
     }
 

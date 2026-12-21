@@ -206,8 +206,16 @@ public final class ShowPostTextInFeedPatch {
             if (postId == null || postId.isEmpty()) return;
             final String fullId = getFullId(postId);
 
+            final boolean spoilerOrQuarantined = link.getSpoiler() || link.getQuarantine();
+            if (OneCardFeedPatch.isEnabled()) {
+                OneCardTopComment.onPostLinkMetadata(fullId, spoilerOrQuarantined);
+                if (link.getSaved()) {
+                    QuickButtonsPatch.onSavedLinkObserved(link.getId());
+                }
+            }
+
             // Reddit always blurs the media of these posts, and the text can reveal what it hides.
-            if (link.getSpoiler() || link.getQuarantine()) {
+            if (spoilerOrQuarantined) {
                 synchronized (TEXTS) {
                     // The post can be marked as a spoiler after its text was saved.
                     TEXTS.remove(fullId);

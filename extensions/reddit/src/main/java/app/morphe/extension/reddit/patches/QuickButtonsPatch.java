@@ -299,7 +299,8 @@ public final class QuickButtonsPatch {
     }
 
     private static boolean isEnabled() {
-        return Settings.QUICK_BUTTON_1.get() != QuickButton.REPOST
+        return OneCardFeedPatch.isEnabled()
+                || Settings.QUICK_BUTTON_1.get() != QuickButton.REPOST
                 || Settings.QUICK_BUTTON_2.get() != QuickButton.SHARE;
     }
 
@@ -310,6 +311,18 @@ public final class QuickButtonsPatch {
      */
     @Nullable
     public static Object getFirstButton(@Nullable Object repost, @Nullable Object share) {
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            try {
+                if (getQuickButtonClick(repost) != null || getQuickButtonClick(share) != null) {
+                    return repost;
+                }
+            } catch (Exception ex) {
+                Logger.printException(() -> "getFirstButton failure", ex);
+                return null;
+            }
+            // Pass null as stock so a stray Repost button never shows if Save cannot open the menu.
+            return getButton(QuickButton.SAVE, null, repost, share);
+        }
         return getButton(Settings.QUICK_BUTTON_1.get(), repost, repost, share);
     }
 
@@ -320,6 +333,9 @@ public final class QuickButtonsPatch {
      */
     @Nullable
     public static Object getSecondButton(@Nullable Object repost, @Nullable Object share) {
+        if (OneCardFeedPatch.isComposingOneCardActionBar()) {
+            return null;
+        }
         return getButton(Settings.QUICK_BUTTON_2.get(), share, repost, share);
     }
 
@@ -557,13 +573,18 @@ public final class QuickButtonsPatch {
     }
 
     @Nullable
+    private static volatile String pendingFeedMenuPostId;
+
+    @Nullable
     private static Object runPostMenuAction(Function0<?> target, QuickButton button) {
         try {
             if (target instanceof FeedPostClick feedClick) {
+                pendingFeedMenuPostId = feedClick.patch_getLinkId();
                 pendingFeedMenuAction.set(button);
                 Object result = feedClick.patch_openPostMenu();
                 if (result == null) {
                     pendingFeedMenuAction.take();
+                    pendingFeedMenuPostId = null;
                 }
                 return result;
             }
@@ -585,6 +606,8 @@ public final class QuickButtonsPatch {
     public static boolean runFeedMenuAction(FeedPostMenu menu) {
         try {
             QuickButton button = pendingFeedMenuAction.take();
+            String postId = pendingFeedMenuPostId;
+            pendingFeedMenuPostId = null;
             if (button == null) {
                 return false;
             }
@@ -606,6 +629,9 @@ public final class QuickButtonsPatch {
                         && (containsIgnoreCase(labels, item.patch_getText())
                         || containsIgnoreCase(labels, item.patch_getContentDescription()))) {
                     handler.patch_handleAction(id);
+                    if (button == QuickButton.SAVE && postId != null && OneCardFeedPatch.isEnabled()) {
+                        onLinkSaveCompleted(postId, !isUnsaveMenuItem(item));
+                    }
                     return true;
                 }
             }
@@ -616,6 +642,15 @@ public final class QuickButtonsPatch {
         }
 
         return false;
+    }
+
+    private static boolean isUnsaveMenuItem(FeedPostMenuItem item) {
+        List<String> unsaveLabels = List.of(
+                ResourceUtils.getString("label_unsave_post"),
+                ResourceUtils.getString("action_unsave")
+        );
+        return containsIgnoreCase(unsaveLabels, item.patch_getText())
+                || containsIgnoreCase(unsaveLabels, item.patch_getContentDescription());
     }
 
     private static boolean containsIgnoreCase(List<String> labels, @Nullable String text) {
@@ -742,8 +777,25 @@ public final class QuickButtonsPatch {
         followedPostStates.evictAll();
     }
 
+    /**
+     * Records an already-saved post model observed in One Card mode (ignoring stub models whose
+     * saved flag defaults to false, and respecting pending user unsaves).
+     */
+    static void onSavedLinkObserved(@Nullable String postId) {
+        if (postId == null || !hasQuickButton(QuickButton.SAVE)) {
+            return;
+        }
+        try {
+            updatePostActionState(savedPostStates, postId, true, false);
+        } catch (Exception ex) {
+            Logger.printException(() -> "onSavedLinkObserved failure", ex);
+        }
+    }
+
     private static boolean hasQuickButton(QuickButton button) {
-        return Settings.QUICK_BUTTON_1.get() == button || Settings.QUICK_BUTTON_2.get() == button;
+        return (button == QuickButton.SAVE && OneCardFeedPatch.isEnabled())
+                || Settings.QUICK_BUTTON_1.get() == button
+                || Settings.QUICK_BUTTON_2.get() == button;
     }
 
     private static void updatePostActionState(LruCache<String, MutableState> states,
