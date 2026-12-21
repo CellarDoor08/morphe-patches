@@ -42,8 +42,10 @@ import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -57,10 +59,10 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
 
 /**
- * Fetches, caches, and draws the optional second "Top comment" card shown below text-only and
- * web-link posts in {@link OneCardFeedPatch} whenever enough vertical space remains.
+ * Fetches, caches, and draws up to {@link #MAX_COMMENTS} optional top-comment cards below
+ * text-only and web-link posts in {@link OneCardFeedPatch} whenever enough vertical space remains.
  * <p>
- * The card is drawn directly on the post's outer Box, so tapping it natively opens the full post.
+ * Cards are drawn directly on the post's outer Box, so tapping them natively opens the full post.
  * Session tokens are only ever read in memory from Reddit's own {@link Session} and sent strictly
  * to Reddit's own HTTPS API hosts with redirects disabled.
  */
@@ -84,28 +86,41 @@ public final class OneCardTopComment {
         }
     }
 
+    /**
+     * Vertical space (in dp, including surrounding gaps) needed to reserve 1 or 2 comment cards
+     * in {@link OneCardFeedPatch.BalancedArrangement}. Zero means that count is unavailable.
+     */
+    record CommentPlan(int oneCardDp, int minOneCardDp, int twoCardDp, int minTwoCardDp) {
+        static final CommentPlan NONE = new CommentPlan(0, 0, 0, 0);
+    }
+
     private enum FetchStatus {
         FOUND,
         EMPTY,
         FAILED
     }
 
-    private record FetchResult(FetchStatus status, @Nullable TopComment comment) {
-        static final FetchResult EMPTY = new FetchResult(FetchStatus.EMPTY, null);
-        static final FetchResult FAILED = new FetchResult(FetchStatus.FAILED, null);
+    private record FetchResult(FetchStatus status, List<TopComment> comments) {
+        static final FetchResult EMPTY = new FetchResult(FetchStatus.EMPTY, Collections.emptyList());
+        static final FetchResult FAILED = new FetchResult(FetchStatus.FAILED, Collections.emptyList());
 
-        static FetchResult found(TopComment comment) {
-            return new FetchResult(FetchStatus.FOUND, comment);
+        static FetchResult found(List<TopComment> comments) {
+            return new FetchResult(FetchStatus.FOUND, Collections.unmodifiableList(new ArrayList<>(comments)));
         }
     }
 
-    private record CacheEntry(@Nullable TopComment comment, long expiresAtMs) {
+    private record CacheEntry(List<TopComment> comments, long expiresAtMs) {
     }
 
+    static final int MAX_COMMENTS = 2;
     static final float MIN_CARD_HEIGHT_DP = 84f;
-    static final float GAP_ABOVE_DP = 14f;
-    static final float GAP_BELOW_DP = 12f;
+    static final float GAP_ABOVE_DP = 18f;
+    static final float GAP_BETWEEN_DP = 16f;
+    static final float GAP_BELOW_DP = 16f;
 
+    private static final float MAX_GAP_BETWEEN_DP = 26f;
+    private static final float TWO_CARD_EXTRA_BREATHING_DP = 20f;
+    private static final float PLAN_ROUNDING_CUSHION_DP = 2f;
     private static final float CORNER_DP = OneCardFeedPatch.HERO_CORNER_DP;
     private static final float MIN_CARD_WIDTH_DP = 140f;
     private static final float PAD_HORIZONTAL_DP = 16f;
@@ -122,7 +137,8 @@ public final class OneCardTopComment {
     private static final float SCORE_TEXT_SP = 11.5f;
     private static final float BODY_TEXT_SP = 13.5f;
     private static final float BODY_LINE_MULTIPLIER = 1.24f;
-    private static final int MAX_BODY_LINES = 6;
+    private static final int MAX_BODY_LINES_SINGLE = 6;
+    private static final int MAX_BODY_LINES_PAIR = 4;
     private static final int MAX_RAW_MARKDOWN_CHARS = 2000;
 
     private static final String POST_ID_PREFIX = "t3_";
@@ -139,8 +155,8 @@ public final class OneCardTopComment {
             "dbf0d56d3f416e9c586c7ef7096d1467d0625d11626fd30c2295b98fd95a81ba";
     private static final String OAUTH_COMMENTS_PREFIX = "https://oauth.reddit.com/comments/";
     private static final String PUBLIC_COMMENTS_PREFIX = "https://www.reddit.com/comments/";
-    private static final String REST_QUERY = "?sort=top&limit=6&depth=1&raw_json=1";
-    private static final int FETCH_COMMENT_COUNT = 6;
+    private static final String REST_QUERY = "?sort=top&limit=8&depth=1&raw_json=1";
+    private static final int FETCH_COMMENT_COUNT = 8;
     private static final int CONNECT_TIMEOUT_MS = 5_000;
     private static final int READ_TIMEOUT_MS = 6_000;
     private static final int MAX_RESPONSE_BYTES = 512 * 1024;
@@ -176,6 +192,8 @@ public final class OneCardTopComment {
     private static volatile WeakReference<Session> sessionRef = new WeakReference<>(null);
     @Nullable
     private static volatile String cachedUserAgent;
+    @Nullable
+    private static volatile String pendingSessionPostId;
     @Nullable
     private static String pendingPostId;
     private static final Runnable DISPATCH_PENDING = OneCardTopComment::dispatchPending;
@@ -217,6 +235,12 @@ public final class OneCardTopComment {
         }
         if (sessionRef.get() != redditSession) {
             sessionRef = new WeakReference<>(redditSession);
+            String retryId = pendingSessionPostId;
+            if (retryId != null) {
+                pendingSessionPostId = null;
+                cache.remove(retryId);
+                MAIN_HANDLER.post(() -> requestIfNeeded(retryId));
+            }
         }
     }
 
@@ -235,23 +259,23 @@ public final class OneCardTopComment {
     }
 
     /**
-     * @return The cached top comment for {@code postId}, or null if not yet loaded or unavailable.
+     * @return The cached top comments (up to {@link #MAX_COMMENTS}) for {@code postId},
+     *         or an empty list if not yet loaded or unavailable.
      */
-    @Nullable
-    static TopComment getCached(@Nullable String postId) {
+    static List<TopComment> getCached(@Nullable String postId) {
         String fullId = normalizeFullId(postId);
         if (fullId == null || hiddenPosts.contains(fullId)) {
-            return null;
+            return Collections.emptyList();
         }
         CacheEntry entry = cache.get(fullId);
         if (entry == null || SystemClock.uptimeMillis() >= entry.expiresAtMs()) {
-            return null;
+            return Collections.emptyList();
         }
-        return entry.comment();
+        return entry.comments();
     }
 
     /**
-     * Schedules a debounced background fetch for the currently focused post's top comment.
+     * Schedules a debounced background fetch for the currently focused post's top comments.
      */
     static void requestIfNeeded(@Nullable String postId) {
         if (!OneCardFeedPatch.isEnabled()) {
@@ -284,6 +308,7 @@ public final class OneCardTopComment {
     }
 
     private static void runFetch(String fullId) {
+        boolean retryOnSession = false;
         try {
             final String token = getActiveBearerToken();
             final FetchResult result = fetchTopComment(fullId, token);
@@ -293,15 +318,24 @@ public final class OneCardTopComment {
                 case EMPTY -> EMPTY_TTL_MS;
                 case FAILED -> token == null ? NO_SESSION_RETRY_MS : FAILURE_TTL_MS;
             };
-            cache.put(fullId, new CacheEntry(result.comment(), now + ttl));
-            if (result.status() == FetchStatus.FOUND && result.comment() != null) {
+            cache.put(fullId, new CacheEntry(result.comments(), now + ttl));
+            if (result.status() == FetchStatus.FOUND && !result.comments().isEmpty()) {
+                if (fullId.equals(pendingSessionPostId)) {
+                    pendingSessionPostId = null;
+                }
                 MAIN_HANDLER.post(() -> OneCardFeedPatch.onTopCommentLoaded(fullId));
+            } else if (result.status() == FetchStatus.FAILED && token == null) {
+                retryOnSession = true;
             }
         } catch (Exception ex) {
             Logger.printException(() -> "OneCardTopComment fetch failure", ex);
-            cache.put(fullId, new CacheEntry(null, SystemClock.uptimeMillis() + FAILURE_TTL_MS));
+            cache.put(fullId, new CacheEntry(
+                    Collections.emptyList(), SystemClock.uptimeMillis() + FAILURE_TTL_MS));
         } finally {
             inFlight.remove(fullId);
+            if (retryOnSession) {
+                pendingSessionPostId = fullId;
+            }
         }
     }
 
@@ -462,6 +496,7 @@ public final class OneCardTopComment {
             return FetchResult.EMPTY;
         }
 
+        List<TopComment> found = new ArrayList<>(MAX_COMMENTS);
         for (int i = 0; i < trees.length(); i++) {
             JSONObject tree = trees.optJSONObject(i);
             if (tree == null || tree.optInt("depth", 0) != 0) {
@@ -493,10 +528,13 @@ public final class OneCardTopComment {
             TopComment candidate = buildComment(
                     author, rawBody, node.optInt("score", 0), node.optBoolean("isScoreHidden"));
             if (candidate != null) {
-                return FetchResult.found(candidate);
+                found.add(candidate);
+                if (found.size() >= MAX_COMMENTS) {
+                    break;
+                }
             }
         }
-        return FetchResult.EMPTY;
+        return found.isEmpty() ? FetchResult.EMPTY : FetchResult.found(found);
     }
 
     private static FetchResult parseRestResponse(String json) throws JSONException {
@@ -511,6 +549,7 @@ public final class OneCardTopComment {
             return FetchResult.EMPTY;
         }
 
+        List<TopComment> found = new ArrayList<>(MAX_COMMENTS);
         for (int i = 0; i < children.length(); i++) {
             JSONObject child = children.optJSONObject(i);
             if (child == null || !"t1".equals(child.optString("kind"))) {
@@ -526,10 +565,13 @@ public final class OneCardTopComment {
                     item.optInt("score", 0),
                     item.optBoolean("score_hidden"));
             if (candidate != null) {
-                return FetchResult.found(candidate);
+                found.add(candidate);
+                if (found.size() >= MAX_COMMENTS) {
+                    break;
+                }
             }
         }
-        return FetchResult.EMPTY;
+        return found.isEmpty() ? FetchResult.EMPTY : FetchResult.found(found);
     }
 
     private static String optText(JSONObject object, String key) {
@@ -649,66 +691,130 @@ public final class OneCardTopComment {
     // region Measuring & drawing.
 
     /**
-     * Estimates the rendered card height in dp (capped at {@link #MAX_BODY_LINES}) so
-     * {@link OneCardFeedPatch.BalancedArrangement} can center the post and comment as a pair.
+     * Estimates the vertical space (in dp, including {@code extraGapDp}) needed for 1 or 2
+     * spacious top-comment cards so {@link OneCardFeedPatch.BalancedArrangement} can center the
+     * post and its visible comments together.
      */
-    static float estimateCardHeightDp(TopComment comment, float cardWidthDp, float density) {
-        if (density <= 0f || cardWidthDp < MIN_CARD_WIDTH_DP) {
-            return 0f;
+    static CommentPlan estimatePlanDp(List<TopComment> comments, float cardWidthDp,
+                                      float extraGapDp, float density) {
+        if (comments.isEmpty() || density <= 0f || cardWidthDp < MIN_CARD_WIDTH_DP) {
+            return CommentPlan.NONE;
         }
         configureTextSizes(density);
         final int innerWidthPx = Math.round((cardWidthDp - PAD_HORIZONTAL_DP * 2f) * density);
         if (innerWidthPx <= 0) {
-            return 0f;
+            return CommentPlan.NONE;
         }
-        StaticLayout layout = buildBodyLayout(comment.body, innerWidthPx, MAX_BODY_LINES);
-        final float chromePx = (PAD_VERTICAL_DP * 2f + HEADER_GAP_DP) * density + getHeaderHeightPx();
-        return Math.max(MIN_CARD_HEIGHT_DP, (chromePx + layout.getHeight()) / density);
+
+        final float chromePx = getCardChromeHeightPx(density);
+        final StaticLayout singleLayout =
+                buildBodyLayout(comments.get(0).body, innerWidthPx, MAX_BODY_LINES_SINGLE);
+        final float h1SingleDp = Math.max(MIN_CARD_HEIGHT_DP, (chromePx + singleLayout.getHeight()) / density);
+        final int oneCardDp = (int) Math.ceil(h1SingleDp + extraGapDp + PLAN_ROUNDING_CUSHION_DP);
+        final int minOneCardDp = (int) Math.ceil(MIN_CARD_HEIGHT_DP + extraGapDp + PLAN_ROUNDING_CUSHION_DP);
+
+        if (comments.size() < 2) {
+            return new CommentPlan(oneCardDp, minOneCardDp, 0, 0);
+        }
+
+        final float h1PairDp = (chromePx
+                + buildBodyLayout(comments.get(0).body, innerWidthPx, MAX_BODY_LINES_PAIR).getHeight()) / density;
+        final float h2PairDp = (chromePx
+                + buildBodyLayout(comments.get(1).body, innerWidthPx, MAX_BODY_LINES_PAIR).getHeight()) / density;
+        final float pairNeededDp = h1PairDp + GAP_BETWEEN_DP + h2PairDp
+                + TWO_CARD_EXTRA_BREATHING_DP + extraGapDp + PLAN_ROUNDING_CUSHION_DP;
+        final int twoCardDp = (int) Math.ceil(pairNeededDp);
+        return new CommentPlan(oneCardDp, minOneCardDp, twoCardDp, twoCardDp);
     }
 
     /**
-     * Draws the top-comment card inside {@code [left, availTop, right, availBottom]} if at least
-     * {@link #MIN_CARD_HEIGHT_DP} and one full body line fit cleanly.
+     * Draws 0, 1, or 2 top-comment cards inside {@code [left, availTop, right, availBottom]}.
+     * A second card is only drawn when both fit comfortably with extra breathing room; otherwise
+     * this falls back to a single card (or none if even one line cannot fit cleanly).
      */
-    static void drawCard(Canvas canvas, float left, float availTop, float right, float availBottom,
-                         TopComment comment, int accentRgb, boolean isDark, float density) {
+    static void drawCards(Canvas canvas, float left, float availTop, float right, float availBottom,
+                          List<TopComment> comments, int accentRgb, boolean isDark, float density) {
         final float width = right - left;
         final float availHeight = availBottom - availTop;
-        if (density <= 0f
+        if (comments.isEmpty()
+                || density <= 0f
                 || width < MIN_CARD_WIDTH_DP * density
                 || availHeight < MIN_CARD_HEIGHT_DP * density) {
             return;
         }
 
         configureTextSizes(density);
-        final float padH = PAD_HORIZONTAL_DP * density;
-        final float padV = PAD_VERTICAL_DP * density;
-        final float headerGap = HEADER_GAP_DP * density;
-        final float headerHeight = getHeaderHeightPx();
-        final int innerWidthPx = Math.round(width - padH * 2f);
-        final float maxBodyHeight = availHeight - padV * 2f - headerHeight - headerGap;
+        final int innerWidthPx = Math.round(width - PAD_HORIZONTAL_DP * 2f * density);
+        final float chromePx = getCardChromeHeightPx(density);
+        final float maxBodyHeight = availHeight - chromePx;
         if (innerWidthPx <= 0 || maxBodyHeight <= 0f) {
             return;
         }
 
-        StaticLayout bodyLayout = fitBodyLayout(comment.body, innerWidthPx, maxBodyHeight);
+        if (comments.size() >= 2 && tryDrawPair(canvas, left, availTop, right, availHeight,
+                innerWidthPx, chromePx, comments.get(0), comments.get(1), accentRgb, isDark, density)) {
+            return;
+        }
+
+        TopComment first = comments.get(0);
+        StaticLayout bodyLayout = fitBodyLayout(first.body, innerWidthPx, maxBodyHeight);
         if (bodyLayout == null) {
             return;
         }
 
-        final float cardHeight = padV * 2f + headerHeight + headerGap + bodyLayout.getHeight();
+        final float cardHeight = chromePx + bodyLayout.getHeight();
         if (cardHeight > availHeight) {
             return;
         }
 
         final float settle = Math.min(MAX_TOP_SETTLE_DP * density, (availHeight - cardHeight) * 0.25f);
         final float top = availTop + Math.max(0f, settle);
-        CARD_RECT.set(left, top, right, top + cardHeight);
+        drawSingleCard(canvas, left, top, right, cardHeight, first, bodyLayout,
+                true, accentRgb, isDark, density);
+    }
 
+    private static boolean tryDrawPair(Canvas canvas, float left, float availTop, float right,
+                                       float availHeight, int innerWidthPx, float chromePx,
+                                       TopComment first, TopComment second,
+                                       int accentRgb, boolean isDark, float density) {
+        StaticLayout layout1 = buildBodyLayout(first.body, innerWidthPx, MAX_BODY_LINES_PAIR);
+        StaticLayout layout2 = buildBodyLayout(second.body, innerWidthPx, MAX_BODY_LINES_PAIR);
+        final float h1 = chromePx + layout1.getHeight();
+        final float h2 = chromePx + layout2.getHeight();
+        final float minBetween = GAP_BETWEEN_DP * density;
+        final float breathing = TWO_CARD_EXTRA_BREATHING_DP * density;
+        if (h1 + minBetween + h2 + breathing > availHeight) {
+            return false;
+        }
+
+        final float slack = availHeight - (h1 + minBetween + h2);
+        final float between = Math.min(MAX_GAP_BETWEEN_DP * density, minBetween + slack * 0.25f);
+        final float remaining = Math.max(0f, availHeight - (h1 + between + h2));
+        final float settle = Math.min(MAX_TOP_SETTLE_DP * density, remaining * 0.25f);
+        final float top1 = availTop + settle;
+        final float top2 = top1 + h1 + between;
+
+        drawSingleCard(canvas, left, top1, right, h1, first, layout1,
+                true, accentRgb, isDark, density);
+        drawSingleCard(canvas, left, top2, right, h2, second, layout2,
+                false, accentRgb, isDark, density);
+        return true;
+    }
+
+    private static void drawSingleCard(Canvas canvas, float left, float top, float right,
+                                       float cardHeight, TopComment comment, StaticLayout bodyLayout,
+                                       boolean isPrimary, int accentRgb, boolean isDark, float density) {
+        final float width = right - left;
+        final float padH = PAD_HORIZONTAL_DP * density;
+        final float padV = PAD_VERTICAL_DP * density;
+        final float headerGap = HEADER_GAP_DP * density;
+        final float headerHeight = getHeaderHeightPx();
+
+        CARD_RECT.set(left, top, right, top + cardHeight);
         final float cornerPx = Math.min(CORNER_DP * density, Math.min(width, cardHeight) * 0.5f);
-        drawCardSurface(canvas, CARD_RECT, cornerPx, accentRgb, isDark, density);
+        drawCardSurface(canvas, CARD_RECT, cornerPx, isPrimary, accentRgb, isDark, density);
         drawHeader(canvas, left + padH, top + padV, right - padH, headerHeight,
-                comment, accentRgb, isDark, density);
+                comment, isPrimary, accentRgb, isDark, density);
 
         BODY_PAINT.setColor(isDark ? 0xE6FFFFFF : 0xE614161A);
         final int saved = canvas.save();
@@ -720,11 +826,15 @@ public final class OneCardTopComment {
         }
     }
 
+    private static float getCardChromeHeightPx(float density) {
+        return (PAD_VERTICAL_DP * 2f + HEADER_GAP_DP) * density + getHeaderHeightPx();
+    }
+
     @Nullable
     private static StaticLayout fitBodyLayout(String body, int widthPx, float maxHeightPx) {
         Paint.FontMetrics fm = BODY_PAINT.getFontMetrics();
         final float lineHeight = Math.max(1f, (fm.descent - fm.ascent) * BODY_LINE_MULTIPLIER);
-        int maxLines = Math.min(MAX_BODY_LINES, (int) Math.floor(maxHeightPx / lineHeight) + 1);
+        int maxLines = Math.min(MAX_BODY_LINES_SINGLE, (int) Math.floor(maxHeightPx / lineHeight) + 1);
         while (maxLines >= 1) {
             StaticLayout layout = buildBodyLayout(body, widthPx, maxLines);
             if (layout.getHeight() <= maxHeightPx) {
@@ -746,11 +856,12 @@ public final class OneCardTopComment {
     }
 
     private static void drawCardSurface(Canvas canvas, RectF rect, float cornerPx,
-                                        int accentRgb, boolean isDark, float density) {
+                                        boolean isPrimary, int accentRgb, boolean isDark, float density) {
         FILL_PAINT.setColor(isDark ? 0xFF000000 : 0xFFF4F5F7);
         canvas.drawRoundRect(rect, cornerPx, cornerPx, FILL_PAINT);
 
-        // Softer diagonal glass rim than the main hero card so the post remains the focus.
+        // Softer diagonal glass rim than the main hero card so the post remains the focus,
+        // and slightly subtler again on the second comment card.
         final float strokePx = RIM_WIDTH_DP * density;
         final float half = strokePx * 0.5f;
         final float l = rect.left + half;
@@ -760,10 +871,10 @@ public final class OneCardTopComment {
         final int rimRgb = accentRgb & 0x00FFFFFF;
         final int neutral = isDark ? 0x00FFFFFF : 0x00000000;
 
-        RIM_COLORS[0] = (Math.round(255f * 0.40f) << 24) | rimRgb;
-        RIM_COLORS[1] = (Math.round(255f * 0.12f) << 24) | neutral;
-        RIM_COLORS[2] = (Math.round(255f * 0.06f) << 24) | neutral;
-        RIM_COLORS[3] = (Math.round(255f * 0.24f) << 24) | rimRgb;
+        RIM_COLORS[0] = (Math.round(255f * (isPrimary ? 0.40f : 0.28f)) << 24) | rimRgb;
+        RIM_COLORS[1] = (Math.round(255f * (isPrimary ? 0.12f : 0.10f)) << 24) | neutral;
+        RIM_COLORS[2] = (Math.round(255f * (isPrimary ? 0.06f : 0.05f)) << 24) | neutral;
+        RIM_COLORS[3] = (Math.round(255f * (isPrimary ? 0.24f : 0.16f)) << 24) | rimRgb;
 
         RIM_PAINT.setStrokeWidth(strokePx);
         RIM_PAINT.setShader(new LinearGradient(l, t, r, b, RIM_COLORS, RIM_STOPS, Shader.TileMode.CLAMP));
@@ -776,12 +887,14 @@ public final class OneCardTopComment {
     }
 
     private static void drawHeader(Canvas canvas, float left, float top, float right, float height,
-                                   TopComment comment, int accentRgb, boolean isDark, float density) {
+                                   TopComment comment, boolean showTopLabel,
+                                   int accentRgb, boolean isDark, float density) {
         final float centerY = top + height * 0.5f;
         final float barW = ACCENT_BAR_WIDTH_DP * density;
         final float barH = ACCENT_BAR_HEIGHT_DP * density;
         ACCENT_RECT.set(left, centerY - barH * 0.5f, left + barW, centerY + barH * 0.5f);
-        ACCENT_PAINT.setColor((0xCC << 24) | (accentRgb & 0x00FFFFFF));
+        final int accentAlpha = showTopLabel ? 0xCC : 0x88;
+        ACCENT_PAINT.setColor((accentAlpha << 24) | (accentRgb & 0x00FFFFFF));
         canvas.drawRoundRect(ACCENT_RECT, barW * 0.5f, barW * 0.5f, ACCENT_PAINT);
 
         float rightLimit = right;
@@ -795,18 +908,22 @@ public final class OneCardTopComment {
         }
 
         float x = left + barW + ACCENT_BAR_GAP_DP * density;
-        String label = str("morphe_one_card_top_comment").toUpperCase(Locale.getDefault());
-        LABEL_PAINT.setColor(isDark ? 0x8CFFFFFF : 0x8C14161A);
-        final float labelWidth = LABEL_PAINT.measureText(label);
-        if (x + labelWidth <= rightLimit) {
-            canvas.drawText(label, x, baselineForCenter(LABEL_PAINT, centerY), LABEL_PAINT);
-            x += labelWidth;
+        boolean drewLabel = false;
+        if (showTopLabel) {
+            String label = str("morphe_one_card_top_comment").toUpperCase(Locale.getDefault());
+            LABEL_PAINT.setColor(isDark ? 0x8CFFFFFF : 0x8C14161A);
+            final float labelWidth = LABEL_PAINT.measureText(label);
+            if (x + labelWidth <= rightLimit) {
+                canvas.drawText(label, x, baselineForCenter(LABEL_PAINT, centerY), LABEL_PAINT);
+                x += labelWidth;
+                drewLabel = true;
+            }
         }
 
         final float authorAvail = rightLimit - x;
         if (authorAvail > 24f * density) {
             AUTHOR_PAINT.setColor(isDark ? 0xCCFFFFFF : 0xCC14161A);
-            String authorText = "  ·  u/" + comment.author;
+            String authorText = (drewLabel ? "  ·  u/" : "u/") + comment.author;
             CharSequence fitted = TextUtils.ellipsize(
                     authorText, AUTHOR_PAINT, authorAvail, TextUtils.TruncateAt.END);
             canvas.drawText(fitted, 0, fitted.length(), x,

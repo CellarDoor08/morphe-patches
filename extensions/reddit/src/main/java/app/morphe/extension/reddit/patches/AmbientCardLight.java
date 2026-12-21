@@ -183,6 +183,7 @@ final class AmbientCardLight {
             "_media_gif",
             "_image_gallery",
             "_content_link_image",
+            "_preview_media",
             "_link_thumbnail",
             "_thumbnail"
     };
@@ -1083,6 +1084,8 @@ final class AmbientCardLight {
         copyFromWindow(window, light, visibleMedia, true);
     }
 
+    private static final RectF SCRATCH_SAMPLE_HERO_RECT = new RectF();
+
     private static void samplePlainCard(Window window, CardLight light, Rect cardRect,
                                         Rect visibleCard, List<View> videoViews) {
         // Embedded players without a feed media tag still expose a TextureView or SurfaceView.
@@ -1094,7 +1097,32 @@ final class AmbientCardLight {
         }
 
         light.hasVideo = false;
-        copyFromWindow(window, light, visibleCard, false);
+        copyFromWindow(window, light, resolvePlainSampleRect(light, cardRect, visibleCard), false);
+    }
+
+    private static Rect resolvePlainSampleRect(CardLight light, Rect cardRect, Rect visibleCard) {
+        if (!light.isOneCard) {
+            return visibleCard;
+        }
+        final float density = ComposeUtils.getDensity();
+        if (density <= 0f || !light.computeOneCardTextRect(
+                cardRect.width(), cardRect.height(),
+                OneCardFeedPatch.SIDE_MARGIN_DP * density, SCRATCH_SAMPLE_HERO_RECT)) {
+            return visibleCard;
+        }
+        // Sample only the framed hero card so surrounding black space and comment cards do not
+        // drown out an untagged link preview image (MIN_COLORFUL_FRACTION_TEXT still ignores small flairs).
+        Rect heroRect = new Rect(
+                cardRect.left + Math.round(SCRATCH_SAMPLE_HERO_RECT.left),
+                cardRect.top + Math.round(SCRATCH_SAMPLE_HERO_RECT.top),
+                cardRect.left + Math.round(SCRATCH_SAMPLE_HERO_RECT.right),
+                cardRect.top + Math.round(SCRATCH_SAMPLE_HERO_RECT.bottom));
+        if (heroRect.intersect(visibleCard)
+                && heroRect.width() >= MIN_SAMPLE_PX
+                && heroRect.height() >= MIN_SAMPLE_PX) {
+            return heroRect;
+        }
+        return visibleCard;
     }
 
     private static void copyFromVideoOrWindow(Window window, CardLight light, View videoView,
@@ -1784,15 +1812,15 @@ final class AmbientCardLight {
     }
 
     /**
-     * Draws the optional second "Top comment" card in the exact open vertical band between the
-     * post's content (plus its ambient glow) and its footer action bar.
+     * Draws up to {@link OneCardTopComment#MAX_COMMENTS} optional top-comment cards in the exact
+     * open vertical band between the post's content (plus its ambient glow) and its footer action bar.
      */
     private static void drawOneCardTopComment(ContentDrawScope scope, CardLight light, boolean hasHero) {
         if (!OneCardFeedPatch.isTopCommentEligiblePost(light.postKey)) {
             return;
         }
-        OneCardTopComment.TopComment comment = OneCardTopComment.getCached(light.postKey);
-        if (comment == null) {
+        List<OneCardTopComment.TopComment> comments = OneCardTopComment.getCached(light.postKey);
+        if (comments.isEmpty()) {
             return;
         }
         final long size = scope.patch_getSize();
@@ -1830,8 +1858,8 @@ final class AmbientCardLight {
         final int saved = canvas.save();
         canvas.clipRect(0f, 0f, cardWidth, cardHeight);
         try {
-            OneCardTopComment.drawCard(canvas, sideMarginPx, availTop,
-                    cardWidth - sideMarginPx, availBottom, comment, accentRgb, isDark, density);
+            OneCardTopComment.drawCards(canvas, sideMarginPx, availTop,
+                    cardWidth - sideMarginPx, availBottom, comments, accentRgb, isDark, density);
         } finally {
             canvas.restoreToCount(saved);
         }

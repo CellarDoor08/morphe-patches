@@ -497,6 +497,8 @@ internal val NewsProfileMetadataSectionToStringFingerprint =
     sectionToStringFingerprint("NewsProfileMetadataSection(data=")
 internal val IndicatorsSectionToStringFingerprint =
     sectionToStringFingerprint("IndicatorsSection(data=")
+internal val RichTextRecommendationContextSectionToStringFingerprint =
+    sectionToStringFingerprint("RichTextRecommendationContextSection(data=")
 
 internal val FeedPostScoreActionBarSectionToStringFingerprint =
     sectionToStringFingerprint("FeedPostScoreActionBarSection(data=")
@@ -504,13 +506,29 @@ internal val FeedPostScoreActionBarRedesignSectionToStringFingerprint =
     sectionToStringFingerprint("FeedPostScoreActionBarRedesignSection(data=")
 internal val FeedPostAwardsBarSectionToStringFingerprint =
     sectionToStringFingerprint("FeedPostAwardsBarSection(data=")
+internal val PostMetricSectionToStringFingerprint =
+    sectionToStringFingerprint("PostMetricSection(data=")
+internal val ModeratorActionSectionToStringFingerprint =
+    sectionToStringFingerprint("ModeratorActionSection(data=")
+internal val ReminderStatusBarSectionToStringFingerprint =
+    sectionToStringFingerprint("ReminderStatusBarSection(data=")
 
 internal val LinkPreviewCardSectionToStringFingerprint =
     sectionToStringFingerprint("LinkPreviewCardSection(data=")
+internal val PostTitleWithThumbnailSectionToStringFingerprint =
+    sectionToStringFingerprint("PostTitleWithThumbnailSection(linkId=")
+internal val TitleWithLinkedPreviewSectionToStringFingerprint =
+    sectionToStringFingerprint("TitleWithLinkedPreviewSection(linkId=")
+internal val TitleWithThumbnailCollapsedSectionToStringFingerprint =
+    sectionToStringFingerprint("TitleWithThumbnailCollapsedSection(data=")
 internal val CrosspostSectionToStringFingerprint =
     sectionToStringFingerprint("CrosspostSection(crosspostElement=")
 internal val PollSectionToStringFingerprint =
     sectionToStringFingerprint("PollSection(identifier=")
+internal val CustomPostSectionToStringFingerprint =
+    sectionToStringFingerprint("CustomPostSection(data=")
+internal val ChromelessCustomPostSectionToStringFingerprint =
+    sectionToStringFingerprint("ChromelessCustomPostSection(linkId=")
 
 // endregion
 
