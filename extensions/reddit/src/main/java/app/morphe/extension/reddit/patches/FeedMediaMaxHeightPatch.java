@@ -58,6 +58,9 @@ public final class FeedMediaMaxHeightPatch {
      * @return Maximum height to width ratio of media.
      */
     public static float getMaxHeightRatio() {
+        if (OneCardFeedPatch.isEnabled()) {
+            return MAX_RATIO;
+        }
         return Math.max(MIN_RATIO, Math.min(Settings.FEED_MEDIA_MAX_HEIGHT.get(), MAX_RATIO));
     }
 
@@ -75,7 +78,8 @@ public final class FeedMediaMaxHeightPatch {
     }
 
     private static boolean isFitWithoutCroppingEnabled() {
-        return isFitWithoutCroppingSupported() && Settings.FEED_MEDIA_FIT.get();
+        return isFitWithoutCroppingSupported()
+                && (Settings.FEED_MEDIA_FIT.get() || OneCardFeedPatch.isEnabled());
     }
 
     /**

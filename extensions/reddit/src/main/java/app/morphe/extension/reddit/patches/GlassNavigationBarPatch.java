@@ -1340,6 +1340,20 @@ public final class GlassNavigationBarPatch {
     }
 
     /**
+     * @return Vertical space in dp to leave above the system bottom inset for the bottom
+     *         navigation bar, or a small margin when the side rail is shown instead.
+     */
+    static float getBottomBarClearanceDp() {
+        if (isSideRailLayout()) {
+            return 8f;
+        }
+        if (GLASS_ENABLED) {
+            return BAR_CAPSULE_HEIGHT_DP * HEIGHT_PERCENT / 100f + POSITION_DP + 12f;
+        }
+        return 64f;
+    }
+
+    /**
      * @return If the window is wide enough for the side rail instead of the bottom navigation bar.
      */
     static boolean isWideWindow() {

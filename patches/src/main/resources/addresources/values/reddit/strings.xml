@@ -74,6 +74,13 @@ Second \"item\" text"</string>
     <string name="morphe_snap_feed_scroll_summary_on">Each flick glides to the top of the next or previous post. Slow drags scroll as usual</string>
     <string name="morphe_snap_feed_scroll_summary_off">Flicks scroll the feed freely</string>
 
+    <!-- layout.onecard.oneCardFeedPatch -->
+    <string name="morphe_one_card_feed_title">One card feed</string>
+    <string name="morphe_one_card_feed_summary_on">Feeds show one full post per screen in a minimal layout with Prev and Next buttons</string>
+    <string name="morphe_one_card_feed_summary_off">Feeds show posts in the normal scrolling list</string>
+    <string name="morphe_one_card_prev">Prev</string>
+    <string name="morphe_one_card_next">Next</string>
+
     <!-- layout.feedcards.roundedPostCardsPatch -->
     <string name="morphe_feed_cards_title">Rounded post cards</string>
     <string name="morphe_feed_cards_summary_on">Feed posts show as rounded cards with space around them</string>

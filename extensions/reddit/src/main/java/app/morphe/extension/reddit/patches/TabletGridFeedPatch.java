@@ -57,7 +57,7 @@ public final class TabletGridFeedPatch {
     }
 
     private static boolean useGrid() {
-        return Settings.TABLET_GRID_FEED.get() && Utils.isTablet();
+        return !OneCardFeedPatch.isEnabled() && Settings.TABLET_GRID_FEED.get() && Utils.isTablet();
     }
 
     /**

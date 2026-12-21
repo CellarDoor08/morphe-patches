@@ -180,7 +180,7 @@ public final class VolumeKeyNavigationPatch {
      */
     public static void onPagerScreenCreated(PagerScreen screen) {
         try {
-            if (!Settings.VOLUME_KEY_NAVIGATION.get()) {
+            if (!Settings.VOLUME_KEY_NAVIGATION.get() && !OneCardFeedPatch.isEnabled()) {
                 return;
             }
 
@@ -244,7 +244,9 @@ public final class VolumeKeyNavigationPatch {
      */
     public static void onFeedListState(FeedListStateHolder holder) {
         try {
-            if (!Settings.VOLUME_KEY_NAVIGATION.get() && !Settings.SNAP_FEED_SCROLL.get()) {
+            if (!Settings.VOLUME_KEY_NAVIGATION.get()
+                    && !Settings.SNAP_FEED_SCROLL.get()
+                    && !OneCardFeedPatch.isEnabled()) {
                 return;
             }
 
@@ -259,6 +261,7 @@ public final class VolumeKeyNavigationPatch {
                     feeds.add(new FeedEntry(state, holder.patch_getContentOffsetTop(), pager));
                 }
             }
+            OneCardFeedPatch.onFeedListStateChanged();
         } catch (Exception ex) {
             Logger.printException(() -> "onFeedListState failure", ex);
         }
@@ -448,7 +451,7 @@ public final class VolumeKeyNavigationPatch {
      * @return Newest feed that is not shown in a post pager.
      */
     @Nullable
-    private static FeedEntry getMainFeed() {
+    static FeedEntry getMainFeed() {
         synchronized (feeds) {
             removeEntries(feeds, null);
             for (int i = feeds.size() - 1; i >= 0; i--) {
