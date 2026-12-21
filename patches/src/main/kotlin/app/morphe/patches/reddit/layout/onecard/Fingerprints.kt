@@ -530,6 +530,28 @@ internal val CustomPostSectionToStringFingerprint =
 internal val ChromelessCustomPostSectionToStringFingerprint =
     sectionToStringFingerprint("ChromelessCustomPostSection(linkId=")
 
+/**
+ * QSF-tracked section wrapper (Lmm60 on 2026.40.0) returned by FeedConverter when Reddit's QSF
+ * tracking wraps a section; its first field stores the wrapped inner section.
+ */
+internal object QsfTrackedSectionConstructorFingerprint : Fingerprint(
+    name = "<init>",
+    returnType = "V",
+    parameters = listOf(
+        "L",
+        "Ljava/lang/String;",
+        "Z",
+        "Lkotlin/jvm/functions/Function1;",
+        "Lcom/reddit/qsf/components/QsfDeliveryContext;",
+        "L",
+        "Lkotlin/jvm/functions/Function0;",
+        "Lkotlin/jvm/functions/Function2;"
+    ),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this")
+    )
+)
+
 // endregion
 
 // region Minimal action bar and session observation.
