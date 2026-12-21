@@ -221,14 +221,20 @@ public final class SnapFeedScrollPatch {
             if (isSlowRelease) {
                 LazyListItem nextItem = findItem(items, currentIndex + 1);
                 final int toCurrent = currentOffset - shownTop;
+                boolean snappedToNext = false;
                 if (nextItem != null) {
                     final int toNext = nextItem.patch_getOffset() - shownTop;
-                    snapDistance = Math.abs(toNext) < Math.abs(toCurrent) ? toNext : toCurrent;
+                    snappedToNext = Math.abs(toNext) < Math.abs(toCurrent);
+                    snapDistance = snappedToNext ? toNext : toCurrent;
                 } else {
                     snapDistance = toCurrent;
                 }
                 pendingSnapOffset = snapDistance;
+                OneCardFeedPatch.onSnapSlowRelease(snappedToNext, currentIndex == 0 && !snappedToNext);
             } else {
+                if (oneCard) {
+                    OneCardFeedPatch.onSnapFlick(velocity > 0f);
+                }
                 if (velocity > 0f) {
                     LazyListItem nextItem = findItem(items, currentIndex + 1);
                     final int nextTop = nextItem != null

@@ -141,38 +141,6 @@ public final class RoundedPostCardsPatch {
     }
 
     /**
-     * How far the ambient glow reaches outward, in dp.
-     */
-    public enum AmbientSpread {
-        NARROW(32),
-        MEDIUM(64),
-        WIDE(112);
-
-        final int dp;
-
-        AmbientSpread(int dp) {
-            this.dp = dp;
-        }
-    }
-
-    /**
-     * How often the ambient glow samples visible posts and how long each color fade lasts.
-     */
-    public enum AmbientSpeed {
-        SLOW(900, 1200),
-        MEDIUM(350, 450),
-        FAST(120, 160);
-
-        final int sampleMillis;
-        final int fadeMillis;
-
-        AmbientSpeed(int sampleMillis, int fadeMillis) {
-            this.sampleMillis = sampleMillis;
-            this.fadeMillis = fadeMillis;
-        }
-    }
-
-    /**
      * Enables ambient glow sub-settings only when rounded cards use the Ambient style.
      */
     public static final class AmbientStyleAvailability implements Setting.Availability {
@@ -185,6 +153,22 @@ public final class RoundedPostCardsPatch {
         @Override
         public List<Setting<?>> getParentSettings() {
             return List.of(Settings.FEED_CARDS, Settings.FEED_CARDS_STYLE);
+        }
+    }
+
+    /**
+     * Enables ambient glow tuning sliders when either One card feed or Ambient rounded cards is active.
+     */
+    public static final class AmbientGlowTuningAvailability implements Setting.Availability {
+        @Override
+        public boolean isAvailable() {
+            return Settings.ONE_CARD_FEED.get()
+                    || (Settings.FEED_CARDS.get() && Settings.FEED_CARDS_STYLE.get() == CardStyle.AMBIENT);
+        }
+
+        @Override
+        public List<Setting<?>> getParentSettings() {
+            return List.of(Settings.ONE_CARD_FEED, Settings.FEED_CARDS, Settings.FEED_CARDS_STYLE);
         }
     }
 

@@ -80,6 +80,7 @@ Second \"item\" text"</string>
     <string name="morphe_one_card_feed_summary_off">Feeds show posts in the normal scrolling list</string>
     <string name="morphe_one_card_prev">Prev</string>
     <string name="morphe_one_card_next">Next</string>
+    <string name="morphe_one_card_top_comment">Top comment</string>
 
     <!-- layout.feedcards.roundedPostCardsPatch -->
     <string name="morphe_feed_cards_title">Rounded post cards</string>
@@ -103,14 +104,10 @@ Second \"item\" text"</string>
     <string name="morphe_feed_cards_ambient_target_entry_all">All visible cards</string>
     <string name="morphe_feed_cards_ambient_intensity_title">Glow intensity</string>
     <string name="morphe_feed_cards_ambient_intensity_summary">How bright the ambient glow is</string>
-    <string name="morphe_feed_cards_ambient_spread_title">Glow spread</string>
-    <string name="morphe_feed_cards_ambient_spread_entry_narrow">Narrow</string>
-    <string name="morphe_feed_cards_ambient_spread_entry_medium">Medium</string>
-    <string name="morphe_feed_cards_ambient_spread_entry_wide">Wide</string>
-    <string name="morphe_feed_cards_ambient_speed_title">Glow speed</string>
-    <string name="morphe_feed_cards_ambient_speed_entry_slow">Slow</string>
-    <string name="morphe_feed_cards_ambient_speed_entry_medium">Medium</string>
-    <string name="morphe_feed_cards_ambient_speed_entry_fast">Fast</string>
+    <string name="morphe_feed_cards_ambient_spread_dp_title">Glow spread</string>
+    <string name="morphe_feed_cards_ambient_spread_dp_summary">How far the ambient glow reaches around the card. 0 turns it off</string>
+    <string name="morphe_feed_cards_ambient_speed_percent_title">Glow speed</string>
+    <string name="morphe_feed_cards_ambient_speed_percent_summary">How fast the ambient glow updates and fades to match the post</string>
     <string name="morphe_feed_cards_corner_title">Corner roundness</string>
     <string name="morphe_feed_cards_corner_summary">How round the card corners are. 0 gives square cards</string>
     <string name="morphe_feed_cards_spacing_title">Card spacing</string>

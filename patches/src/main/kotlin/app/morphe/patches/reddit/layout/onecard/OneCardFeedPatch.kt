@@ -18,11 +18,13 @@ import app.morphe.patcher.util.addPatchInterface
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.reddit.layout.autoscroll.MainActivityOnPauseFingerprint
 import app.morphe.patches.reddit.layout.autoscroll.MainActivityOnResumeFingerprint
 import app.morphe.patches.reddit.layout.autoscroll.PostDetailPagerInflateFingerprint
 import app.morphe.patches.reddit.layout.autoscroll.ScreenAttachFingerprint
 import app.morphe.patches.reddit.layout.autoscroll.ScreenDetachFingerprint
+import app.morphe.patches.reddit.layout.bottombar.disableBottomBarAutoHidePatch
 import app.morphe.patches.reddit.layout.feedcards.roundedPostCardsPatch
 import app.morphe.patches.reddit.layout.flair.FeedPostSectionConstructorFingerprint
 import app.morphe.patches.reddit.layout.flair.FeedPostSectionToStringFingerprint
@@ -36,10 +38,13 @@ import app.morphe.patches.reddit.layout.post.PostActionBarRowFingerprint
 import app.morphe.patches.reddit.layout.post.customizePostLayoutPatch
 import app.morphe.patches.reddit.layout.postbuttons.ActionBarButtonFingerprint
 import app.morphe.patches.reddit.layout.postbuttons.ActionBarVoteButtonsFingerprint
+import app.morphe.patches.reddit.layout.postbuttons.ActionBarVoteStateToStringFingerprint
+import app.morphe.patches.reddit.layout.postbuttons.PostFooterFingerprint
 import app.morphe.patches.reddit.layout.postbuttons.hidePostButtonsPatch
 import app.morphe.patches.reddit.layout.posttext.PreviewTextSectionToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.RichTextSectionToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.showPostTextInFeedPatch
+import app.morphe.patches.reddit.layout.quickbuttons.quickButtonsPatch
 import app.morphe.patches.reddit.layout.snapscroll.snapFeedScrollPatch
 import app.morphe.patches.reddit.layout.volumekeys.FeedVisibleItemsFingerprint
 import app.morphe.patches.reddit.layout.volumekeys.LazyListRequestScrollToItemFingerprint
@@ -64,6 +69,8 @@ import java.util.logging.Logger
 
 private const val ROUNDED_CARDS_EXTENSION_CLASS =
     "Lapp/morphe/extension/reddit/patches/RoundedPostCardsPatch;"
+private const val HIDE_POST_BUTTONS_EXTENSION_CLASS =
+    "Lapp/morphe/extension/reddit/patches/HidePostButtonsPatch;"
 private const val ONE_CARD_MODIFIER_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$OneCardModifier;"
 private const val BALANCED_ARRANGEMENT_CLASS =
@@ -106,8 +113,14 @@ private const val BODY_TEXT_SECTION_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$BodyTextSection;"
 private const val FOOTER_SECTION_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$FooterSection;"
+private const val AWARDS_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$AwardsSection;"
 private const val FLEX_SECTION_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$FlexSection;"
+private const val LINK_CARD_SECTION_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$LinkCardSection;"
+private const val VOTE_STATE_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$VoteStateAccess;"
 
 private const val ACTION_BUTTON_APPEARANCE_CLASS =
     "Lcom/reddit/ui/compose/ds/ContentActionButtonAppearance;"
@@ -130,6 +143,7 @@ val oneCardFeedPatch = patch(
         versionCheckPatch,
         composePatch,
         feedHookPatch,
+        disableBottomBarAutoHidePatch,
         roundedPostCardsPatch,
         feedMediaMaxHeightPatch,
         fullWidthFeedMediaPatch,
@@ -137,7 +151,8 @@ val oneCardFeedPatch = patch(
         snapFeedScrollPatch,
         showPostTextInFeedPatch,
         customizePostLayoutPatch,
-        hidePostButtonsPatch
+        hidePostButtonsPatch,
+        quickButtonsPatch
     )
 
     execute {
@@ -155,6 +170,7 @@ val oneCardFeedPatch = patch(
         hookTextLineCaps()
         hookVideoResizeMode()
         hookActionBar()
+        hookSessionAuth()
         hookDockLifecycle()
 
         setExtensionIsPatchIncluded(EXTENSION_CLASS)
@@ -370,12 +386,12 @@ private fun addPostSectionAndMediaAccess() {
 
     listOf(
         FeedPostScoreActionBarSectionToStringFingerprint,
-        FeedPostScoreActionBarRedesignSectionToStringFingerprint,
-        FeedPostAwardsBarSectionToStringFingerprint
+        FeedPostScoreActionBarRedesignSectionToStringFingerprint
     ).forEach { it.classDef.interfaces.add(FOOTER_SECTION_INTERFACE) }
+    FeedPostAwardsBarSectionToStringFingerprint.classDef.interfaces.add(AWARDS_SECTION_INTERFACE)
 
+    LinkPreviewCardSectionToStringFingerprint.classDef.interfaces.add(LINK_CARD_SECTION_INTERFACE)
     listOf(
-        LinkPreviewCardSectionToStringFingerprint,
         CrosspostSectionToStringFingerprint,
         PollSectionToStringFingerprint,
         FeedGalleryWithFooterSectionContentFingerprint
@@ -596,6 +612,105 @@ private fun hookActionBar() {
                 invoke-static/range { v$fillRegister .. v$fillRegister }, $EXTENSION_CLASS->shouldFillCommentRow(Z)Z
                 move-result v$fillRegister
             """
+        )
+    }
+
+    hookMinimalFeedActionBar()
+}
+
+/**
+ * Limits the action bar of One Card feed posts (and only those — never post detail, comments,
+ * search, or the media viewer) to upvote, score, and Save.
+ */
+private fun hookMinimalFeedActionBar() {
+    ActionBarVoteStateToStringFingerprint.classDef.addPatchInterface(
+        VOTE_STATE_ACCESS_INTERFACE,
+        "patch_getOnVoteClick",
+        ActionBarVoteStateOnClickFingerprint.instructionMatches[2].fieldReference
+    )
+
+    // Wrap the feed post footer's action bar call (after HidePostButtonsPatch ran on it).
+    // p1 is FeedContext on Lr6e.b in Reddit 2026.40.0.
+    val actionBarMethod = PostFooterFingerprint.instructionMatches.last().methodReference
+    PostFooterFingerprint.method.apply {
+        val setVoteIndex = indexOfFirstInstructionOrThrow {
+            val ref = getReference<MethodReference>()
+            ref?.definingClass == HIDE_POST_BUTTONS_EXTENSION_CLASS && ref.name == "setVoteButtonsHidden"
+        }
+        val voteRegister = getInstruction(setVoteIndex).registersUsed[0]
+        val actionBarIndex = indexOfFirstInstructionOrThrow(setVoteIndex) {
+            getReference<MethodReference>() == actionBarMethod
+        }
+
+        // Insert after the call first (at its control-flow label so HidePostButtonsPatch's skip
+        // branch also exits the scope cleanly), then before setVoteButtonsHidden.
+        addInstructionsAtControlFlowLabel(
+            actionBarIndex + 1,
+            "invoke-static { }, $EXTENSION_CLASS->onEndFeedActionBar()V"
+        )
+        addInstructionsAtControlFlowLabel(
+            setVoteIndex,
+            """
+                invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->onBeginFeedActionBar(Ljava/lang/Object;)V
+                invoke-static/range { v$voteRegister .. v$voteRegister }, $EXTENSION_CLASS->registerFeedVoteState(Ljava/lang/Object;)V
+            """
+        )
+    }
+
+    // Hide the vertical divider (p13) and the downvote button for One Card feed vote groups (p1 = onVoteClick).
+    VoteButtonGroupFingerprint.let {
+        val downvoteTagIndex = it.instructionMatches[1].index
+        it.method.apply {
+            val downvoteCallIndex = indexOfFirstInstructionOrThrow(downvoteTagIndex) {
+                val ref = getReference<MethodReference>()
+                opcode == Opcode.INVOKE_STATIC_RANGE &&
+                    ref != null &&
+                    ref.returnType == "V" &&
+                    ref.parameterTypes.firstOrNull()?.toString() == "Lcom/reddit/ui/compose/ds/VoteButtonDirection;"
+            }
+
+            addInstructionsAtControlFlowLabel(
+                downvoteCallIndex,
+                """
+                    invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->shouldHideDownvote(Ljava/lang/Object;)Z
+                    move-result t0
+                    if-nez t0, :skip_downvote
+                """,
+                ExternalLabel("skip_downvote", getInstruction(downvoteCallIndex + 1))
+            )
+
+            // p13 is in a high register (v46), so const/16 is required instead of const/4.
+            addInstructions(
+                0,
+                """
+                    invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->shouldHideDownvote(Ljava/lang/Object;)Z
+                    move-result t0
+                    if-eqz t0, :keep_divider
+                    const/16 p13, 0x0
+                    :keep_divider
+                    nop
+                """
+            )
+        }
+    }
+}
+
+/**
+ * Observes Reddit's active Session inside its own Bearer auth interceptors so OneCardTopComment
+ * can query Reddit's own API for the top comment of focused text-only and web-link posts.
+ */
+private fun hookSessionAuth() {
+    val matches = SessionAuthInterceptorFingerprint.matchAll()
+    if (matches.isEmpty()) {
+        throw PatchException("No Session Bearer auth interceptor matched")
+    }
+    matches.forEach { match ->
+        val getTokenIndex = match.instructionMatches[0].index
+        val sessionRegister = match.method.getInstruction(getTokenIndex).registersUsed[0]
+        match.method.addInstructionsAtControlFlowLabel(
+            getTokenIndex,
+            "invoke-static/range { v$sessionRegister .. v$sessionRegister }, " +
+                "$TOP_COMMENT_EXTENSION_CLASS->onSessionObserved(Ljava/lang/Object;)V"
         )
     }
 }

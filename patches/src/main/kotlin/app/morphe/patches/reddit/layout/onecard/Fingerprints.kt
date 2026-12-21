@@ -19,6 +19,7 @@ import app.morphe.patcher.string
 import app.morphe.patches.reddit.layout.feedcards.WrapContentHeightFingerprint
 import app.morphe.patches.reddit.layout.flair.FeedPostSectionToStringFingerprint
 import app.morphe.patches.reddit.layout.flair.FeedPostTitleSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.postbuttons.ActionBarVoteStateToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.GallerySectionToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.ImageSectionToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.PreviewTextSectionToStringFingerprint
@@ -30,6 +31,8 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val EXTENSION_CLASS =
     "Lapp/morphe/extension/reddit/patches/OneCardFeedPatch;"
+internal const val TOP_COMMENT_EXTENSION_CLASS =
+    "Lapp/morphe/extension/reddit/patches/OneCardTopComment;"
 
 // region Compose layout helpers.
 
@@ -508,6 +511,49 @@ internal val CrosspostSectionToStringFingerprint =
     sectionToStringFingerprint("CrosspostSection(crosspostElement=")
 internal val PollSectionToStringFingerprint =
     sectionToStringFingerprint("PollSection(identifier=")
+
+// endregion
+
+// region Minimal action bar and session observation.
+
+internal object ActionBarVoteStateOnClickFingerprint : Fingerprint(
+    classFingerprint = ActionBarVoteStateToStringFingerprint,
+    name = "toString",
+    returnType = "Ljava/lang/String;",
+    filters = listOf(
+        string(", onVoteClick="),
+        methodCall(name = "append", location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * VoteButtonGroup composable (Ls1i0.P on 2026.40.0): p1 is onVoteClick, p13 is showDivider.
+ */
+internal object VoteButtonGroupFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("voteButtonGroup_upvote"),
+        string("voteButtonGroup_downvote")
+    )
+)
+
+/**
+ * OkHttp interceptors that attach Reddit's active Session Bearer token to outgoing requests.
+ */
+internal object SessionAuthInterceptorFingerprint : Fingerprint(
+    parameters = listOf($$"Lokhttp3/Interceptor$Chain;"),
+    returnType = "Lokhttp3/Response;",
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            definingClass = "Lcom/reddit/session/Session;",
+            name = "getToken",
+            returnType = "Ljava/lang/String;"
+        ),
+        string("Bearer ")
+    )
+)
 
 // endregion
 
