@@ -109,6 +109,7 @@ public class Settings extends BaseSettings {
     public static final EnumSetting<ScrollSpeed> FEED_AUTO_SCROLL_SPEED = new EnumSetting<>("morphe_feed_auto_scroll_speed", ScrollSpeed.MEDIUM, parent(FEED_AUTO_SCROLL));
     public static final BooleanSetting SNAP_FEED_SCROLL = new BooleanSetting("morphe_snap_feed_scroll", FALSE);
     public static final BooleanSetting ONE_CARD_FEED = new BooleanSetting("morphe_one_card_feed", FALSE, true);
+    public static final BooleanSetting ONE_CARD_BOOK_SPREAD = new BooleanSetting("morphe_one_card_book_spread", TRUE, parent(ONE_CARD_FEED));
     public static final BooleanSetting FEED_CARDS = new BooleanSetting("morphe_feed_cards", FALSE, true);
     public static final EnumSetting<CardStyle> FEED_CARDS_STYLE = new EnumSetting<>("morphe_feed_cards_style", CardStyle.DEFAULT, true, parent(FEED_CARDS));
     public static final EnumSetting<AmbientArea> FEED_CARDS_AMBIENT_AREA = new EnumSetting<>("morphe_feed_cards_ambient_area", AmbientArea.BOTH, new AmbientStyleAvailability());

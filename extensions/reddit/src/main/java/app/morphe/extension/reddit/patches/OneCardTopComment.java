@@ -59,8 +59,9 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
 
 /**
- * Fetches, caches, and draws up to {@link #MAX_COMMENTS} optional top-comment cards below
- * text-only and web-link posts in {@link OneCardFeedPatch} whenever enough vertical space remains.
+ * Fetches, caches, and draws up to {@link #MAX_COMMENTS} optional top-comment cards for text,
+ * web-link, and media posts in {@link OneCardFeedPatch} (below the post when stacked, or in the
+ * right pane of {@link OneCardBookSpread}) whenever enough space remains.
  * <p>
  * Cards are drawn directly on the post's outer Box, so tapping them natively opens the full post.
  * Session tokens are only ever read in memory from Reddit's own {@link Session} and sent strictly
