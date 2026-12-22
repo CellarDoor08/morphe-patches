@@ -19,6 +19,7 @@ import app.morphe.patcher.string
 import app.morphe.patches.reddit.layout.feedcards.WrapContentHeightFingerprint
 import app.morphe.patches.reddit.layout.flair.FeedPostSectionToStringFingerprint
 import app.morphe.patches.reddit.layout.flair.FeedPostTitleSectionToStringFingerprint
+import app.morphe.patches.reddit.layout.glassnav.ColumnMeasurePolicyToStringFingerprint
 import app.morphe.patches.reddit.layout.postbuttons.ActionBarVoteStateToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.GallerySectionToStringFingerprint
 import app.morphe.patches.reddit.layout.posttext.ImageSectionToStringFingerprint
@@ -43,6 +44,70 @@ internal object ArrangementVerticalArrangeFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.ABSTRACT),
     returnType = "V",
     parameters = listOf("L", "I", "[I", "[I")
+)
+
+/**
+ * Compose ColumnMeasurePolicy.measure(scope, measurables, constraints).
+ * The first four static calls unpack Constraints: minHeight, minWidth, maxHeight, maxWidth.
+ */
+internal object ColumnMeasurePolicyMeasureFingerprint : Fingerprint(
+    classFingerprint = ColumnMeasurePolicyToStringFingerprint,
+    returnType = "L",
+    parameters = listOf("L", "Ljava/util/List;", "J"),
+    filters = listOf(
+        methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("J"), returnType = "I"),
+        methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("J"), returnType = "I"),
+        methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("J"), returnType = "I"),
+        methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("J"), returnType = "I")
+    )
+)
+
+/**
+ * Compose ColumnMeasurePolicy.placeHelper(...), which constructs the placement lambda and calls
+ * MeasureScope.layout$default(scope, width, height, placementBlock).
+ */
+internal object ColumnMeasurePolicyPlaceHelperFingerprint : Fingerprint(
+    classFingerprint = ColumnMeasurePolicyToStringFingerprint,
+    returnType = "L",
+    parameters = listOf("[L", "L", "I", "[I", "I", "I", "[I", "I", "I", "I"),
+    filters = listOf(
+        opcode(Opcode.NEW_INSTANCE),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("L", "I", "I", "Lkotlin/jvm/functions/Function1;"),
+            returnType = "L"
+        )
+    )
+)
+
+/**
+ * Compose ColumnMeasurePolicy.createConstraints(mainAxisMin, mainAxisMax, crossAxisMax, isWrap).
+ * The first static call is Constraints(minWidth, maxWidth, minHeight, maxHeight).
+ */
+internal object ColumnMeasurePolicyCreateConstraintsFingerprint : Fingerprint(
+    classFingerprint = ColumnMeasurePolicyToStringFingerprint,
+    returnType = "J",
+    parameters = listOf("I", "I", "I", "Z"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("I", "I", "I", "I"),
+            returnType = "J"
+        )
+    )
+)
+
+/**
+ * Compose Measurable.measure(constraints): Placeable.
+ */
+internal object MeasurableMeasureFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.ABSTRACT),
+    returnType = {
+        ColumnMeasurePolicyPlaceHelperFingerprint.originalMethod.parameterTypes[0]
+            .toString()
+            .removePrefix("[")
+    },
+    parameters = listOf("J")
 )
 
 /**

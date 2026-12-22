@@ -78,6 +78,9 @@ Second \"item\" text"</string>
     <string name="morphe_one_card_feed_title">One card feed</string>
     <string name="morphe_one_card_feed_summary_on">Feeds show one full post per screen in a minimal layout with Prev and Next buttons</string>
     <string name="morphe_one_card_feed_summary_off">Feeds show posts in the normal scrolling list</string>
+    <string name="morphe_one_card_book_spread_title">Book-spread split</string>
+    <string name="morphe_one_card_book_spread_summary_on">Wide horizontal screens show the post on the left and details with top comments on the right</string>
+    <string name="morphe_one_card_book_spread_summary_off">Posts always stack from top to bottom</string>
     <string name="morphe_one_card_prev">Prev</string>
     <string name="morphe_one_card_next">Next</string>
     <string name="morphe_one_card_top_comment">Top comment</string>

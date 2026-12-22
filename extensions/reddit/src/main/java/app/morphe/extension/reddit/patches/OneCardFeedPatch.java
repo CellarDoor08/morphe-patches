@@ -245,6 +245,9 @@ public final class OneCardFeedPatch {
     private static final float CARD_HERO_COMPACT_VERTICAL_PAD_DP = 8f;
     private static final float BOTTOM_GROUP_GAP_DP = 8f;
     private static final float HERO_GROUP_GAP_DP = 6f;
+    private static final float MIN_STACKED_MEDIA_CHROME_DP = 80f;
+    private static final float COMMENT_FETCH_BUFFER_DP = 10f;
+    private static final byte[] EMPTY_SPLIT_ROLES = new byte[0];
 
     private static final float NAV_SCROLL_THRESHOLD_DP = 18f;
     private static final long NAV_SCROLL_RESET_MS = 300L;
@@ -294,6 +297,7 @@ public final class OneCardFeedPatch {
     private static int layoutTick;
     private static boolean layoutBumpPosted;
     private static float lastConfiguredSpreadDp = -1f;
+    private static boolean lastBookSpreadEnabled = Settings.ONE_CARD_BOOK_SPREAD.get();
 
     // Bottom navigation bar auto-hide state (main thread).
     private static boolean navBarHidden;
@@ -320,7 +324,8 @@ public final class OneCardFeedPatch {
     private static int feedHeightPx;
     private static float lastEdgeToEdgeOffsetTopDp = -1f;
     private static boolean pendingRealignAfterBounds;
-    private static PageMetrics cachedMetrics = new PageMetrics(560f, 120f, false, false);
+    private static PageMetrics cachedMetrics =
+            new PageMetrics(560f, 120f, 400f, 560f, false, false, false);
 
     // Per-post-unit handshake with RoundedPostCardsPatch (strictly consecutive on main thread).
     private static boolean pendingOneCardPost;
@@ -369,6 +374,10 @@ public final class OneCardFeedPatch {
      */
     public static boolean isEnabled() {
         return ENABLED && isPatchIncluded();
+    }
+
+    static boolean isBookSpreadEnabled() {
+        return Settings.ONE_CARD_BOOK_SPREAD.get();
     }
 
     static boolean isTrackingFeeds() {
@@ -422,17 +431,28 @@ public final class OneCardFeedPatch {
     }
 
     static float computeEffectiveGlowSpreadDp(float configuredDp, PageMetrics metrics) {
+        return computeEffectiveGlowSpreadDp(
+                configuredDp, metrics.pageHeightDp, metrics.compact, metrics.tight,
+                metrics.bookSpreadWindow && isBookSpreadEnabled());
+    }
+
+    static float computeEffectiveGlowSpreadDp(float configuredDp, float pageHeightDp,
+                                              boolean compact, boolean tight,
+                                              boolean capForBookSpread) {
         if (configuredDp <= 0f) {
             return 0f;
         }
-        final float maxSpread;
-        if (metrics.tight) {
+        float maxSpread;
+        if (tight) {
             maxSpread = MAX_GLOW_SPREAD_TIGHT_DP;
-        } else if (metrics.compact) {
+        } else if (compact) {
             maxSpread = MAX_GLOW_SPREAD_COMPACT_DP;
         } else {
             maxSpread = Math.max(MAX_GLOW_SPREAD_COMPACT_DP,
-                    metrics.pageHeightDp * MAX_GLOW_SPREAD_PAGE_FRACTION);
+                    pageHeightDp * MAX_GLOW_SPREAD_PAGE_FRACTION);
+            if (capForBookSpread) {
+                maxSpread = Math.min(maxSpread, OneCardBookSpread.MAX_GLOW_SPREAD_DP);
+            }
         }
         return Math.min(configuredDp, maxSpread);
     }
@@ -590,9 +610,13 @@ public final class OneCardFeedPatch {
             return;
         }
         focusedPostKey = OneCardTopComment.normalizeFullId(postKey);
-        if (!getPageMetrics().compact) {
+        if (canWindowShowComments(getPageMetrics())) {
             requestFocusedTopCommentIfEligible();
         }
+    }
+
+    private static boolean canWindowShowComments(PageMetrics metrics) {
+        return !metrics.compact || (metrics.bookSpreadWindow && isBookSpreadEnabled());
     }
 
     private static void requestFocusedTopCommentIfEligible() {
@@ -636,11 +660,14 @@ public final class OneCardFeedPatch {
         try {
             OneCardFeedDock.onMainActivityResumed(activity);
             final float configuredSpread = AmbientCardLight.getConfiguredSpreadDp();
-            if (lastConfiguredSpreadDp >= 0f && configuredSpread != lastConfiguredSpreadDp) {
+            final boolean bookSpread = isBookSpreadEnabled();
+            final boolean spreadChanged = lastConfiguredSpreadDp >= 0f && configuredSpread != lastConfiguredSpreadDp;
+            if (spreadChanged || bookSpread != lastBookSpreadEnabled) {
                 postLayoutBump();
                 AmbientCardLight.requestRedraw();
             }
             lastConfiguredSpreadDp = configuredSpread;
+            lastBookSpreadEnabled = bookSpread;
             recomputePageMetrics(true);
             scheduleDockRefresh();
         } catch (Exception ex) {
@@ -711,14 +738,22 @@ public final class OneCardFeedPatch {
     static final class PageMetrics {
         final float pageHeightDp;
         final float bottomReserveDp;
+        final float feedWidthDp;
+        final float stablePageHeightDp;
         final boolean compact;
         final boolean tight;
+        final boolean bookSpreadWindow;
 
-        PageMetrics(float pageHeightDp, float bottomReserveDp, boolean compact, boolean tight) {
+        PageMetrics(float pageHeightDp, float bottomReserveDp,
+                    float feedWidthDp, float stablePageHeightDp,
+                    boolean compact, boolean tight, boolean bookSpreadWindow) {
             this.pageHeightDp = pageHeightDp;
             this.bottomReserveDp = bottomReserveDp;
+            this.feedWidthDp = feedWidthDp;
+            this.stablePageHeightDp = stablePageHeightDp;
             this.compact = compact;
             this.tight = tight;
+            this.bookSpreadWindow = bookSpreadWindow;
         }
     }
 
@@ -781,35 +816,44 @@ public final class OneCardFeedPatch {
 
     private static void recomputePageMetrics(boolean notifyIfChanged) {
         final float density = getSafeDensity();
+        final int winW = windowWidthPx > 0
+                ? windowWidthPx
+                : Resources.getSystem().getDisplayMetrics().widthPixels;
         final int winH = windowHeightPx > 0
                 ? windowHeightPx
                 : Resources.getSystem().getDisplayMetrics().heightPixels;
-        if (winH <= 0) {
+        if (winW <= 0 || winH <= 0) {
             return;
         }
 
+        final float feedW = feedWidthPx > 0 ? feedWidthPx : winW;
         final float feedTop = feedHeightPx > 0 ? feedTopInWindowPx : 0f;
         final float feedHeight = feedHeightPx > 0 ? feedHeightPx : winH;
         final float topOffsetPx = resolveTopOffsetPx(feedTop, density);
 
+        final float dockDp = getDockHeightDp(winH / density);
+        final float hiddenDockTop = winH - systemBottomPx - (HIDDEN_NAV_CLEARANCE_DP + dockDp) * density;
         final float dockTop;
         if (dockTopInWindowPx > 0) {
             dockTop = dockTopInWindowPx;
         } else {
-            final float dockDp = getDockHeightDp(winH / density);
             final float navDp = getEffectiveNavClearanceDp();
             dockTop = winH - systemBottomPx - (navDp + dockDp) * density;
         }
 
-        PageMetrics next = computePageMetrics(feedTop, feedHeight, topOffsetPx, dockTop, winH, density);
+        PageMetrics next = computePageMetrics(
+                feedTop, feedHeight, topOffsetPx, dockTop, hiddenDockTop, winW, winH, feedW, density);
         final boolean changed = Math.abs(next.pageHeightDp - cachedMetrics.pageHeightDp) >= METRIC_CHANGE_EPSILON_DP
-                || Math.abs(next.bottomReserveDp - cachedMetrics.bottomReserveDp) >= METRIC_CHANGE_EPSILON_DP;
+                || Math.abs(next.bottomReserveDp - cachedMetrics.bottomReserveDp) >= METRIC_CHANGE_EPSILON_DP
+                || Math.abs(next.feedWidthDp - cachedMetrics.feedWidthDp) >= METRIC_CHANGE_EPSILON_DP
+                || Math.abs(next.stablePageHeightDp - cachedMetrics.stablePageHeightDp) >= METRIC_CHANGE_EPSILON_DP
+                || next.bookSpreadWindow != cachedMetrics.bookSpreadWindow;
         if (changed) {
             cachedMetrics = next;
             if (notifyIfChanged) {
                 postLayoutBump();
                 AmbientCardLight.requestRedraw();
-                if (!next.compact) {
+                if (canWindowShowComments(next)) {
                     requestFocusedTopCommentIfEligible();
                 }
             }
@@ -825,23 +869,33 @@ public final class OneCardFeedPatch {
      */
     static PageMetrics computePageMetrics(float feedTopPx, float feedHeightPx,
                                           float topOffsetPx, float dockTopPx,
-                                          float windowHeightPx, float density) {
+                                          float hiddenDockTopPx,
+                                          float windowWidthPx, float windowHeightPx,
+                                          float feedWidthPx, float density) {
         final float safeDensity = density > 0f ? density : 1f;
         final float safeTopOffsetPx = Math.max(0f, topOffsetPx);
         final float feedBottomPx = feedTopPx + Math.max(0f, feedHeightPx);
         final float coverBottomPx = Math.max(feedBottomPx, windowHeightPx);
         final float visibleTopPx = feedTopPx + safeTopOffsetPx;
         final float usableBottomPx = Math.min(feedBottomPx, dockTopPx);
+        final float stableBottomPx = Math.min(feedBottomPx, hiddenDockTopPx);
 
         final float rawPageDp = (usableBottomPx - visibleTopPx) / safeDensity;
         final float pageHeightDp = Math.max(MIN_PAGE_HEIGHT_DP, rawPageDp);
+        final float stablePageHeightDp = Math.max(MIN_PAGE_HEIGHT_DP, (stableBottomPx - visibleTopPx) / safeDensity);
         final float reservePx = Math.max(0f, coverBottomPx - usableBottomPx) + safeTopOffsetPx;
         final float bottomReserveDp = reservePx / safeDensity + BOTTOM_RESERVE_CUSHION_DP;
+        final float feedWidthDp = Math.max(0f, feedWidthPx) / safeDensity;
+        final boolean bookSpreadWindow = OneCardBookSpread.isWindowEligible(
+                windowWidthPx / safeDensity, windowHeightPx / safeDensity, feedWidthDp, pageHeightDp);
         return new PageMetrics(
                 pageHeightDp,
                 bottomReserveDp,
+                feedWidthDp,
+                stablePageHeightDp,
                 pageHeightDp < COMPACT_PAGE_HEIGHT_DP,
-                pageHeightDp < TIGHT_PAGE_HEIGHT_DP
+                pageHeightDp < TIGHT_PAGE_HEIGHT_DP,
+                bookSpreadWindow
         );
     }
 
@@ -980,15 +1034,24 @@ public final class OneCardFeedPatch {
             lastPostRef = postSection;
             lastPostInfo = info;
             lastConfiguredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
+            lastBookSpreadEnabled = isBookSpreadEnabled();
+
+            final PageMetrics metrics = getPageMetrics();
+            final float spreadDp = computeEffectiveGlowSpreadDp(lastConfiguredSpreadDp, metrics);
+            final boolean isSplit = shouldUseBookSpread(info, metrics, lastConfiguredSpreadDp, lastBookSpreadEnabled);
+            final boolean canShow = canShowTopComments(info, metrics, spreadDp, isSplit);
 
             if (fullId != null) {
-                if (info.isTopCommentEligible()) {
+                if (canShow) {
                     topCommentEligiblePosts.add(fullId);
-                    if (fullId.equals(focusedPostKey) && !getPageMetrics().compact) {
+                    if (fullId.equals(focusedPostKey)) {
                         OneCardTopComment.requestIfNeeded(fullId);
                     }
                 } else {
                     topCommentEligiblePosts.remove(fullId);
+                }
+                if (!isSplit) {
+                    OneCardBookSpread.clearSplitLayout(fullId);
                 }
             }
 
@@ -1052,19 +1115,128 @@ public final class OneCardFeedPatch {
         }
     }
 
+    /**
+     * Injection point. Wraps the post Column's {@code MeasurePolicy} with
+     * {@link OneCardBookSpread.BookSpreadMeasurePolicy} on wide horizontal screens when splitting
+     * keeps the post and its media spacious and unshrunk.
+     */
+    public static Object getColumnMeasurePolicy(Object policy, @Nullable Object postSection) {
+        if (!isEnabled() || !(policy instanceof OneCardBookSpread.MeasurePolicyAccess)) {
+            return policy;
+        }
+        PostLayoutInfo info = getPostInfo(postSection);
+        if (info == null) {
+            return policy;
+        }
+        try {
+            final PageMetrics metrics = getPageMetrics();
+            final float configuredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
+            if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, isBookSpreadEnabled())) {
+                OneCardBookSpread.clearSplitLayout(info.fullId);
+                return policy;
+            }
+
+            final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
+            final float leftFraction = OneCardBookSpread.getLeftFraction(info.isCardHero);
+            final float density = getSafeDensity();
+            final float commentWidthDp = OneCardBookSpread.estimateCommentWidthDp(
+                    metrics.feedWidthDp, leftFraction, spreadDp, density);
+            if (commentWidthDp <= 0f) {
+                OneCardBookSpread.clearSplitLayout(info.fullId);
+                return policy;
+            }
+
+            final float extraGapDp = OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP;
+            OneCardTopComment.CommentPlan commentPlan =
+                    computeCommentPlanForWidth(info, metrics, true, commentWidthDp, extraGapDp, density);
+            final float topPadDp = metrics.compact ? COLUMN_COMPACT_PAD_DP : COLUMN_TOP_PAD_DP;
+            return new OneCardBookSpread.BookSpreadMeasurePolicy(
+                    policy, info.fullId, info.splitRoles, info.weightedLeftIndex,
+                    leftFraction, spreadDp, topPadDp, metrics.compact, commentPlan);
+        } catch (Exception ex) {
+            Logger.printException(() -> "OneCardFeedPatch getColumnMeasurePolicy failure", ex);
+            OneCardBookSpread.clearSplitLayout(info.fullId);
+            return policy;
+        }
+    }
+
+    /**
+     * Evaluates whether a post should use Book-Spread split. Media sizing is checked strictly
+     * against {@code metrics.stablePageHeightDp} (nav bar hidden) so showing or hiding the bottom
+     * navigation bar on Prev/Next never flips a post between split and stacked.
+     */
+    static boolean shouldUseBookSpread(PostLayoutInfo info, PageMetrics metrics,
+                                       float configuredSpreadDp, boolean bookSpreadEnabled) {
+        if (!bookSpreadEnabled || !metrics.bookSpreadWindow || !info.canBookSpread) {
+            return false;
+        }
+        if (info.isCardHero) {
+            return true;
+        }
+        final float stableH = metrics.stablePageHeightDp;
+        final boolean stableCompact = stableH < COMPACT_PAGE_HEIGHT_DP;
+        final boolean stableTight = stableH < TIGHT_PAGE_HEIGHT_DP;
+        final float stableSpreadDp = computeEffectiveGlowSpreadDp(
+                configuredSpreadDp, stableH, stableCompact, stableTight, true);
+        final float topGapDp = stableTight ? GLOW_TIGHT_GAP_DP
+                : (stableCompact ? GLOW_COMPACT_TOP_GAP_DP : GLOW_TOP_GAP_DP);
+        final float bottomGapDp = stableTight ? GLOW_TIGHT_GAP_DP
+                : (stableCompact ? GLOW_COMPACT_BOTTOM_GAP_DP : GLOW_BOTTOM_GAP_DP);
+        final float colPadDp = stableCompact
+                ? COLUMN_COMPACT_PAD_DP * 2f
+                : COLUMN_TOP_PAD_DP + COLUMN_BOTTOM_PAD_DP;
+        return OneCardBookSpread.shouldSplitMedia(
+                info.mediaAspectRatio, metrics.feedWidthDp, stableH,
+                stableSpreadDp, topGapDp, bottomGapDp, colPadDp);
+    }
+
+    /**
+     * @return True if this post is eligible to fetch and display top-comment cards in the current
+     *         layout. Tall stacked photos return false so we skip unnecessary background fetches.
+     */
+    static boolean canShowTopComments(PostLayoutInfo info, PageMetrics metrics,
+                                      float spreadDp, boolean isSplit) {
+        if (!info.isTopCommentEligible()) {
+            return false;
+        }
+        if (isSplit) {
+            return true;
+        }
+        if (metrics.compact) {
+            return false;
+        }
+        if (info.isTextOnly || info.isLinkPost || info.mediaAspectRatio <= 0f) {
+            return true;
+        }
+        final float availW = Math.max(0f, metrics.feedWidthDp - SIDE_MARGIN_DP * 2f);
+        final float photoH = availW / info.mediaAspectRatio;
+        final float minOther = spreadDp * 2f
+                + getGlowTopGapDp(metrics) + getGlowBottomGapDp(metrics)
+                + COLUMN_TOP_PAD_DP + COLUMN_BOTTOM_PAD_DP
+                + MIN_STACKED_MEDIA_CHROME_DP;
+        final float needed = OneCardTopComment.MIN_CARD_HEIGHT_DP
+                + OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP
+                - COMMENT_FETCH_BUFFER_DP;
+        return metrics.pageHeightDp - photoH - minOther >= needed;
+    }
+
     private static OneCardTopComment.CommentPlan computeCommentPlan(PostLayoutInfo info, PageMetrics metrics) {
-        if (metrics.compact || !info.isTopCommentEligible() || info.fullId == null) {
+        final float density = getSafeDensity();
+        final float cardWidthDp = metrics.feedWidthDp - SIDE_MARGIN_DP * 2f;
+        return computeCommentPlanForWidth(info, metrics, false, cardWidthDp, getCommentExtraGapDp(info), density);
+    }
+
+    private static OneCardTopComment.CommentPlan computeCommentPlanForWidth(
+            PostLayoutInfo info, PageMetrics metrics, boolean isSplit,
+            float cardWidthDp, float extraGapDp, float density) {
+        if ((!isSplit && metrics.compact) || !info.isTopCommentEligible() || info.fullId == null) {
             return OneCardTopComment.CommentPlan.NONE;
         }
         List<OneCardTopComment.TopComment> comments = OneCardTopComment.getCached(info.fullId);
         if (comments.isEmpty()) {
             return OneCardTopComment.CommentPlan.NONE;
         }
-        final float density = getSafeDensity();
-        final int widthPx = feedWidthPx > 0 ? feedWidthPx
-                : (windowWidthPx > 0 ? windowWidthPx : Resources.getSystem().getDisplayMetrics().widthPixels);
-        final float cardWidthDp = widthPx / density - SIDE_MARGIN_DP * 2f;
-        return OneCardTopComment.estimatePlanDp(comments, cardWidthDp, getCommentExtraGapDp(info), density);
+        return OneCardTopComment.estimatePlanDp(comments, cardWidthDp, extraGapDp, density);
     }
 
     private static float getCommentExtraGapDp(PostLayoutInfo info) {
@@ -1365,13 +1537,18 @@ public final class OneCardFeedPatch {
                 || section instanceof LinkCardSection;
     }
 
-    private static PostLayoutInfo analyzePost(List<Object> sections, @Nullable String fullId) {
+    static PostLayoutInfo analyzePost(List<Object> sections, @Nullable String fullId) {
         int firstVisual = -1;
         int lastVisual = -1;
         int firstText = -1;
         int lastText = -1;
         int firstCard = -1;
         int lastCard = -1;
+        int firstMediaIndex = -1;
+        float firstMediaRatio = 0f;
+        int firstLinkCardIndex = -1;
+        int firstBodyTextIndex = -1;
+        int firstFooterAfterContent = -1;
         boolean hasMedia = false;
         boolean hasNonLinkMedia = false;
         boolean hasMediaLink = false;
@@ -1394,6 +1571,9 @@ public final class OneCardFeedPatch {
                 // Once post content has started, never let anything after the footer (such as
                 // empty/unsupported SDUI cells) pull the action bar inside the hero card.
                 if (firstCard >= 0 || firstVisual >= 0) {
+                    if (firstFooterAfterContent < 0) {
+                        firstFooterAfterContent = i;
+                    }
                     seenFooter = true;
                 }
                 continue;
@@ -1410,6 +1590,10 @@ public final class OneCardFeedPatch {
 
             if (section instanceof MediaSection) {
                 hasMedia = true;
+                if (firstMediaIndex < 0) {
+                    firstMediaIndex = i;
+                    firstMediaRatio = getMediaAspectRatio(section);
+                }
                 if (section instanceof MediaLinkSection) {
                     hasMediaLink = true;
                 } else {
@@ -1421,7 +1605,10 @@ public final class OneCardFeedPatch {
                 hasFlex = true;
                 if (section instanceof LinkCardSection) {
                     hasLinkCard = true;
-                    if (firstLinkCard == null) firstLinkCard = raw;
+                    if (firstLinkCard == null) {
+                        firstLinkCard = raw;
+                        firstLinkCardIndex = i;
+                    }
                     if (firstCard < 0) firstCard = i;
                     lastCard = i;
                 } else {
@@ -1433,6 +1620,7 @@ public final class OneCardFeedPatch {
                 hasSubstantiveText = true;
                 if (section instanceof BodyTextSection && firstBodyText == null) {
                     firstBodyText = raw;
+                    firstBodyTextIndex = i;
                 }
                 if (firstText < 0) firstText = i;
                 lastText = i;
@@ -1453,15 +1641,16 @@ public final class OneCardFeedPatch {
         final boolean isCardHero = !hasMedia && !hasNonLinkFlex && hasSubstantiveCard && firstCard >= 0;
         final boolean isTextOnly = !hasMedia && !hasFlex && hasSubstantiveText;
         final boolean isLinkPost = (hasLinkCard || hasMediaLink) && !hasNonLinkMedia && !hasNonLinkFlex;
+        final boolean isMediaPost = hasMedia && !hasNonLinkFlex;
 
         final int heroStart;
         final int heroEnd;
         if (isCardHero) {
             heroStart = firstCard;
             heroEnd = lastCard;
-        } else if (isLinkPost && firstVisual >= 0) {
-            // Keep a media-link post's preview, title, and flair together so any spare vertical
-            // space stays in one clean band below it for the top-comment cards.
+        } else if ((isLinkPost || isMediaPost) && firstVisual >= 0) {
+            // Keep a media or media-link post's hero, title, flair, and caption together so any
+            // spare vertical space stays in one clean band below it for the top-comment cards.
             heroStart = firstText >= 0 ? Math.min(firstVisual, firstText) : firstVisual;
             heroEnd = lastText >= 0 ? Math.max(lastVisual, lastText) : lastVisual;
         } else if (firstVisual >= 0) {
@@ -1477,11 +1666,66 @@ public final class OneCardFeedPatch {
         // Weight at most one section inside the card so Compose never splits maxHeight 50/50
         // between a link card and a short caption (already capped to CAPTION_MAX_LINES).
         final Object weightedCard = hasLinkCard ? firstLinkCard : firstBodyText;
+
+        final byte[] splitRoles;
+        final int weightedLeftIndex;
+        final boolean canBookSpread;
+        if (isCardHero || isMediaPost) {
+            splitRoles = buildSplitRoles(sections, isCardHero, firstCard, lastCard, firstFooterAfterContent);
+            weightedLeftIndex = isCardHero
+                    ? (hasLinkCard ? firstLinkCardIndex : firstBodyTextIndex)
+                    : firstMediaIndex;
+            canBookSpread = hasBothPanes(splitRoles);
+        } else {
+            splitRoles = EMPTY_SPLIT_ROLES;
+            weightedLeftIndex = -1;
+            canBookSpread = false;
+        }
+
         return new PostLayoutInfo(fullId, hasMedia, hasFlex, isCardHero, isTextOnly, isLinkPost,
-                heroStart, heroEnd, firstCardObj, lastCardObj, weightedCard, afterFooterSections);
+                isMediaPost, firstMediaRatio, heroStart, heroEnd, firstCardObj, lastCardObj,
+                weightedCard, afterFooterSections, splitRoles, weightedLeftIndex, canBookSpread);
     }
 
-    private static final class PostLayoutInfo {
+    /**
+     * Assigns each section Box (in 1-to-1 order with {@code sections}) to the left hero page, the
+     * upper right page (header/title/flair/caption), or the lower right page (footer action bar).
+     */
+    private static byte[] buildSplitRoles(List<Object> sections, boolean isCardHero,
+                                          int firstCard, int lastCard, int firstFooterAfterContent) {
+        final byte[] roles = new byte[sections.size()];
+        for (int i = 0; i < sections.size(); i++) {
+            if (isCardHero && i >= firstCard && i <= lastCard) {
+                roles[i] = OneCardBookSpread.SLOT_LEFT;
+            } else if (firstFooterAfterContent >= 0 && i >= firstFooterAfterContent) {
+                roles[i] = OneCardBookSpread.SLOT_RIGHT_BOTTOM;
+            } else if (!isCardHero && isLeftPaneMediaSection(unwrapSection(sections.get(i)))) {
+                roles[i] = OneCardBookSpread.SLOT_LEFT;
+            } else {
+                roles[i] = OneCardBookSpread.SLOT_RIGHT_TOP;
+            }
+        }
+        return roles;
+    }
+
+    private static boolean isLeftPaneMediaSection(@Nullable Object section) {
+        return section instanceof MediaSection || section instanceof LinkCardSection;
+    }
+
+    private static boolean hasBothPanes(byte[] roles) {
+        boolean hasLeft = false;
+        boolean hasRight = false;
+        for (byte role : roles) {
+            if (role == OneCardBookSpread.SLOT_LEFT) {
+                hasLeft = true;
+            } else {
+                hasRight = true;
+            }
+        }
+        return hasLeft && hasRight;
+    }
+
+    static final class PostLayoutInfo {
         @Nullable
         final String fullId;
         final boolean hasMedia;
@@ -1489,6 +1733,8 @@ public final class OneCardFeedPatch {
         final boolean isCardHero;
         final boolean isTextOnly;
         final boolean isLinkPost;
+        final boolean isMediaPost;
+        final float mediaAspectRatio;
         final int heroStart;
         final int heroEnd;
         @Nullable
@@ -1499,25 +1745,35 @@ public final class OneCardFeedPatch {
         final Object weightedCardSection;
         @Nullable
         private final Set<Object> afterFooterSections;
+        final byte[] splitRoles;
+        final int weightedLeftIndex;
+        final boolean canBookSpread;
 
         PostLayoutInfo(@Nullable String fullId, boolean hasMedia, boolean hasFlex,
                        boolean isCardHero, boolean isTextOnly, boolean isLinkPost,
+                       boolean isMediaPost, float mediaAspectRatio,
                        int heroStart, int heroEnd,
                        @Nullable Object firstCardSection, @Nullable Object lastCardSection,
                        @Nullable Object weightedCardSection,
-                       @Nullable Set<Object> afterFooterSections) {
+                       @Nullable Set<Object> afterFooterSections,
+                       byte[] splitRoles, int weightedLeftIndex, boolean canBookSpread) {
             this.fullId = fullId;
             this.hasMedia = hasMedia;
             this.hasFlex = hasFlex;
             this.isCardHero = isCardHero;
             this.isTextOnly = isTextOnly;
             this.isLinkPost = isLinkPost;
+            this.isMediaPost = isMediaPost;
+            this.mediaAspectRatio = mediaAspectRatio;
             this.heroStart = heroStart;
             this.heroEnd = heroEnd;
             this.firstCardSection = firstCardSection;
             this.lastCardSection = lastCardSection;
             this.weightedCardSection = weightedCardSection;
             this.afterFooterSections = afterFooterSections;
+            this.splitRoles = splitRoles;
+            this.weightedLeftIndex = weightedLeftIndex;
+            this.canBookSpread = canBookSpread;
         }
 
         boolean isInCardHero(Object rawSection, @Nullable Object unwrappedSection) {
@@ -1527,7 +1783,7 @@ public final class OneCardFeedPatch {
         }
 
         boolean isTopCommentEligible() {
-            return isTextOnly || isLinkPost;
+            return isTextOnly || isLinkPost || isMediaPost;
         }
     }
 
@@ -2186,9 +2442,9 @@ public final class OneCardFeedPatch {
             return nonZero;
         }
 
-        private static int chooseCommentReservePx(int freeForComment,
-                                                  int oneCardReservePx, int minOneCardReservePx,
-                                                  int twoCardReservePx, int minTwoCardReservePx) {
+        static int chooseCommentReservePx(int freeForComment,
+                                          int oneCardReservePx, int minOneCardReservePx,
+                                          int twoCardReservePx, int minTwoCardReservePx) {
             if (twoCardReservePx > 0 && freeForComment >= minTwoCardReservePx) {
                 return Math.min(twoCardReservePx, freeForComment);
             }

@@ -11,6 +11,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
@@ -65,6 +66,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import java.util.logging.Logger
 
 private const val ROUNDED_CARDS_EXTENSION_CLASS =
@@ -75,6 +77,18 @@ private const val ONE_CARD_MODIFIER_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$OneCardModifier;"
 private const val BALANCED_ARRANGEMENT_CLASS =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$BalancedArrangement;"
+private const val BOOK_SPREAD_POLICY_CLASS =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardBookSpread$BookSpreadMeasurePolicy;"
+private const val MEASURE_SCOPE_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardBookSpread$MeasureScopeAccess;"
+private const val MEASURABLE_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardBookSpread$MeasurableAccess;"
+private const val PLACEABLE_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardBookSpread$PlaceableAccess;"
+private const val PLACEMENT_SCOPE_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardBookSpread$PlacementScopeAccess;"
+private const val MEASURE_POLICY_ACCESS_INTERFACE =
+    $$"Lapp/morphe/extension/reddit/patches/OneCardBookSpread$MeasurePolicyAccess;"
 private const val LAZY_LIST_INFO_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$LazyListInfo;"
 private const val POST_SECTION_ACCESS_INTERFACE =
@@ -166,9 +180,10 @@ val oneCardFeedPatch = patch(
         }
 
         addComposeLayoutAccess()
+        val measurePolicyType = addBookSpreadLayoutAccess()
         addLazyListInfoAccess()
         addPostSectionAndMediaAccess()
-        hookFeedPostUnit()
+        hookFeedPostUnit(measurePolicyType)
         hookTextLineCaps()
         hookVideoResizeMode()
         hookActionBar()
@@ -237,6 +252,131 @@ private fun addComposeLayoutAccess() {
             it.method.parameterTypes.map { type -> type.toString() }
         )
     }
+}
+
+/**
+ * Wires the Compose measure and placement interfaces used by Book-Spread split mode, and
+ * implements Compose's MeasurePolicy on BookSpreadMeasurePolicy.
+ *
+ * @return The obfuscated Compose MeasurePolicy interface descriptor.
+ */
+private fun addBookSpreadLayoutAccess(): String {
+    val columnMeasure = ColumnMeasurePolicyMeasureFingerprint.originalMethod
+    val measureScopeType = columnMeasure.parameterTypes[0].toString()
+    val measureResultType = columnMeasure.returnType
+    val maxHeightMethod = ColumnMeasurePolicyMeasureFingerprint.instructionMatches[2].methodReference
+    val maxWidthMethod = ColumnMeasurePolicyMeasureFingerprint.instructionMatches[3].methodReference
+
+    val measurePolicyType = ColumnMeasurePolicyMeasureFingerprint.originalClassDef.interfaces.firstOrNull { iface ->
+        classDefBy(iface).methods.any {
+            it.name == columnMeasure.name && it.parameterTypes == columnMeasure.parameterTypes
+        }
+    } ?: throw PatchException("Could not find Compose MeasurePolicy interface")
+
+    val placeHelper = ColumnMeasurePolicyPlaceHelperFingerprint
+    val placeableType = placeHelper.originalMethod.parameterTypes[0].toString().removePrefix("[")
+    val placementLambdaType = placeHelper.instructionMatches[0].instruction.getReference<TypeReference>()?.type
+        ?: throw PatchException("Could not find ColumnMeasurePolicy placement lambda type")
+    val measureScopeLayoutMethod = placeHelper.instructionMatches[1].methodReference
+    val createConstraintsMethod = ColumnMeasurePolicyCreateConstraintsFingerprint.instructionMatches[0].methodReference
+    val measurableMeasureMethod = MeasurableMeasureFingerprint.originalMethod
+
+    val placementScopePlaceMethod = classDefBy(placementLambdaType).methods
+        .asSequence()
+        .filter { it.name == "invoke" }
+        .flatMap { it.implementation?.instructions?.asSequence().orEmpty() }
+        .mapNotNull { instruction ->
+            if (instruction.opcode != Opcode.INVOKE_STATIC) return@mapNotNull null
+            instruction.getReference<MethodReference>()?.takeIf { ref ->
+                ref.returnType == "V" &&
+                    ref.parameterTypes.size == 4 &&
+                    ref.parameterTypes[1].toString() == placeableType &&
+                    ref.parameterTypes[2].toString() == "I" &&
+                    ref.parameterTypes[3].toString() == "I"
+            }
+        }
+        .firstOrNull()
+        ?: throw PatchException("Could not find Placeable.PlacementScope.place helper")
+    val placementScopeType = placementScopePlaceMethod.definingClass
+
+    val placeableIntFields = classDefBy(placeableType).instanceFields.filter { it.type == "I" }
+    if (placeableIntFields.size < 2) {
+        throw PatchException("Expected width and height int fields on $placeableType, found ${placeableIntFields.size}")
+    }
+    val widthField = placeableIntFields[0]
+    val heightField = placeableIntFields[1]
+
+    mutableClassDefBy(measureScopeType).addPatchInterface(
+        MEASURE_SCOPE_ACCESS_INTERFACE,
+        "patch_layout",
+        """
+            invoke-static { p0, p1, p2, p3 }, $measureScopeLayoutMethod
+            move-result-object v0
+            return-object v0
+        """
+    )
+
+    mutableClassDefBy(MeasurableMeasureFingerprint.originalClassDef.type).addPatchInterface(
+        MEASURABLE_ACCESS_INTERFACE,
+        "patch_measure",
+        """
+            invoke-static { p1, p2, p3, p4 }, $createConstraintsMethod
+            move-result-wide v0
+            invoke-interface { p0, v0, v1 }, $measurableMeasureMethod
+            move-result-object v0
+            check-cast v0, $PLACEABLE_ACCESS_INTERFACE
+            return-object v0
+        """
+    )
+
+    mutableClassDefBy(placeableType).apply {
+        addPatchInterface(PLACEABLE_ACCESS_INTERFACE, "patch_getWidth", widthField)
+        addPatchInterface(PLACEABLE_ACCESS_INTERFACE, "patch_getHeight", heightField)
+    }
+
+    mutableClassDefBy(placementScopeType).addPatchInterface(
+        PLACEMENT_SCOPE_ACCESS_INTERFACE,
+        "patch_place",
+        """
+            check-cast p1, $placeableType
+            invoke-static { p0, p1, p2, p3 }, $placementScopePlaceMethod
+            return-void
+        """
+    )
+
+    // Attach fallback access to ColumnMeasurePolicy itself so the MeasurePolicy interface stays untouched.
+    mutableClassDefBy(ColumnMeasurePolicyMeasureFingerprint.originalClassDef.type).addPatchInterface(
+        MEASURE_POLICY_ACCESS_INTERFACE,
+        "patch_measure",
+        """
+            check-cast p1, $measureScopeType
+            invoke-virtual { p0, p1, p2, p3, p4 }, $columnMeasure
+            move-result-object v0
+            return-object v0
+        """
+    )
+
+    mutableClassDefBy(BOOK_SPREAD_POLICY_CLASS).addPatchInterface(
+        measurePolicyType,
+        columnMeasure.name,
+        """
+            move-object/from16 v0, p0
+            move-object/from16 v1, p1
+            move-object/from16 v2, p2
+            move-wide/from16 v3, p3
+            invoke-static { v3, v4 }, $maxWidthMethod
+            move-result v5
+            invoke-static { v3, v4 }, $maxHeightMethod
+            move-result v6
+            invoke-virtual/range { v0 .. v6 }, $BOOK_SPREAD_POLICY_CLASS->measure(Ljava/lang/Object;Ljava/util/List;JII)Ljava/lang/Object;
+            move-result-object v0
+            check-cast v0, $measureResultType
+            return-object v0
+        """,
+        columnMeasure.parameterTypes.map { type -> type.toString() }
+    )
+
+    return measurePolicyType
 }
 
 private fun addLazyListInfoAccess() {
@@ -429,7 +569,7 @@ private fun addPostSectionAndMediaAccess() {
  * vertical arrangement, and constrain the media Box to its original aspect ratio with zero extra
  * Compose runtime groups.
  */
-private fun hookFeedPostUnit() {
+private fun hookFeedPostUnit(measurePolicyType: String) {
     val postSectionType = FeedPostSectionToStringFingerprint.originalClassDef.type
     val sectionsField = FeedPostSectionConstructorFingerprint.instructionMatches[1].fieldReference
     val fillMaxWidthMethod = ModifierFillMaxWidthFingerprint.originalMethod
@@ -469,6 +609,8 @@ private fun hookFeedPostUnit() {
                 ref.parameterTypes[0].toString() == verticalArrangementType
         }
         val arrangementRegister = getInstruction(columnPolicyIndex).registersUsed[0]
+        val columnPolicyResultIndex = columnPolicyIndex + 1
+        val columnPolicyRegister = getInstruction<OneRegisterInstruction>(columnPolicyResultIndex).registerA
 
         // Branch 1 section loop: `section = iterator.next()`, then `boxMod = Modifier.alpha(Modifier, alpha)`.
         val iteratorNextIndex = indexOfFirstInstructionOrThrow(columnPolicyIndex) {
@@ -496,6 +638,15 @@ private fun hookFeedPostUnit() {
                 invoke-static { v$boxModRegister, v$sectionRegister, v$thisRegister }, $EXTENSION_CLASS->getSectionBoxModifier(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
                 move-result-object v$boxModRegister
                 check-cast v$boxModRegister, $modifierType
+            """
+        )
+
+        addInstructions(
+            columnPolicyResultIndex + 1,
+            """
+                invoke-static { v$columnPolicyRegister, v$thisRegister }, $EXTENSION_CLASS->getColumnMeasurePolicy(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$columnPolicyRegister
+                check-cast v$columnPolicyRegister, $measurePolicyType
             """
         )
 

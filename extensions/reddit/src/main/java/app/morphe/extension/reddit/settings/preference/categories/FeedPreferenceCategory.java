@@ -233,6 +233,10 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.ONE_CARD_FEED
             ));
+            addIndentedPreference(group, new BooleanSettingPreference(
+                    context,
+                    Settings.ONE_CARD_BOOK_SPREAD
+            ));
         }
 
         if (RoundedPostCardsPatch.isPatchIncluded()) {

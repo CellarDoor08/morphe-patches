@@ -1104,10 +1104,7 @@ final class AmbientCardLight {
         if (!light.isOneCard) {
             return visibleCard;
         }
-        final float density = ComposeUtils.getDensity();
-        if (density <= 0f || !light.computeOneCardTextRect(
-                cardRect.width(), cardRect.height(),
-                OneCardFeedPatch.SIDE_MARGIN_DP * density, SCRATCH_SAMPLE_HERO_RECT)) {
+        if (!light.computeOneCardTextRect(cardRect.width(), cardRect.height(), SCRATCH_SAMPLE_HERO_RECT)) {
             return visibleCard;
         }
         // Sample only the framed hero card so surrounding black space and comment cards do not
@@ -1697,14 +1694,20 @@ final class AmbientCardLight {
 
     private static final float ONE_CARD_FALLBACK_SCALE = 0.72f;
     private static final float ONE_CARD_RIM_WIDTH_DP = 1f;
+    private static final float ONE_CARD_SPINE_WIDTH_DP = 1f;
+    private static final float ONE_CARD_SPINE_ANCHOR_TOLERANCE_DP = 24f;
     private static final float[] ONE_CARD_RIM_STOPS = { 0f, 0.40f, 0.65f, 1f };
     private static final int[] ONE_CARD_RIM_COLORS = new int[4];
+    private static final float[] ONE_CARD_SPINE_STOPS = { 0f, 0.14f, 0.86f, 1f };
+    private static final int[] ONE_CARD_SPINE_COLORS = new int[4];
     private static final RectF SCRATCH_HERO_RECT = new RectF();
     private static final Paint ONE_CARD_RIM_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint ONE_CARD_SPINE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint ONE_CARD_FILL_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     static {
         ONE_CARD_RIM_PAINT.setStyle(Paint.Style.STROKE);
+        ONE_CARD_SPINE_PAINT.setStyle(Paint.Style.STROKE);
         ONE_CARD_FILL_PAINT.setStyle(Paint.Style.FILL);
         ONE_CARD_FILL_PAINT.setColor(0xFF000000);
     }
@@ -1734,8 +1737,7 @@ final class AmbientCardLight {
         if (media != null && getRelativeRect(light.coordinates, media, SCRATCH_HERO_RECT)
                 && SCRATCH_HERO_RECT.width() > 0f && SCRATCH_HERO_RECT.height() > 0f) {
             isMediaHero = true;
-        } else if (light.computeOneCardTextRect(cardWidth, cardHeight,
-                OneCardFeedPatch.SIDE_MARGIN_DP * density, SCRATCH_HERO_RECT)) {
+        } else if (light.computeOneCardTextRect(cardWidth, cardHeight, SCRATCH_HERO_RECT)) {
             isMediaHero = false;
         } else {
             return false;
@@ -1749,9 +1751,11 @@ final class AmbientCardLight {
                 ? Math.round(getConfiguredStrength() * scale * light.colorAlpha * light.focusAlpha)
                 : 0;
 
+        OneCardBookSpread.SplitLayout split = OneCardBookSpread.getActiveSplitLayout(light.postKey, cardWidth);
+        final float clipRight = split != null ? split.spineX() : cardWidth;
         Canvas canvas = scope.patch_getCanvas().patch_getNativeCanvas();
         final int saved = canvas.save();
-        canvas.clipRect(0f, 0f, cardWidth, cardHeight);
+        canvas.clipRect(0f, 0f, clipRight, cardHeight);
         try {
             if (alpha > 0 && spreadPx > 0f) {
                 drawRoundedOuterGlow(canvas, light, SCRATCH_HERO_RECT, cornerPx, spreadPx, alpha);
@@ -1812,8 +1816,72 @@ final class AmbientCardLight {
     }
 
     /**
+     * Draws a faint, vertically faded 1dp center hairline separating the two Book-Spread pages.
+     */
+    private static void drawOneCardBookSpine(ContentDrawScope scope, CardLight light) {
+        final long size = scope.patch_getSize();
+        final float cardWidth = unpackFirst(size);
+        final float cardHeight = unpackSecond(size);
+        final float density = ComposeUtils.getDensity();
+        if (cardWidth <= 0f || cardHeight <= 0f || density <= 0f) {
+            return;
+        }
+        OneCardBookSpread.SplitLayout split = OneCardBookSpread.getActiveSplitLayout(light.postKey, cardWidth);
+        if (split == null) {
+            return;
+        }
+
+        final float originY = resolveSplitOriginY(light, split, density);
+        final float top = Math.max(0f, originY + split.spineTop());
+        final float bottom = Math.min(cardHeight, originY + split.spineBottom());
+        if (bottom <= top) {
+            return;
+        }
+
+        final int rgb = RoundedPostCardsPatch.isDarkTheme() ? 0x00FFFFFF : 0x00000000;
+        final int mid = 0x18000000 | rgb;
+        ONE_CARD_SPINE_COLORS[0] = rgb;
+        ONE_CARD_SPINE_COLORS[1] = mid;
+        ONE_CARD_SPINE_COLORS[2] = mid;
+        ONE_CARD_SPINE_COLORS[3] = rgb;
+
+        final float x = split.spineX();
+        ONE_CARD_SPINE_PAINT.setStrokeWidth(ONE_CARD_SPINE_WIDTH_DP * density);
+        ONE_CARD_SPINE_PAINT.setShader(new LinearGradient(
+                x, top, x, bottom, ONE_CARD_SPINE_COLORS, ONE_CARD_SPINE_STOPS, Shader.TileMode.CLAMP));
+        try {
+            Canvas canvas = scope.patch_getCanvas().patch_getNativeCanvas();
+            canvas.drawLine(x, top, x, bottom, ONE_CARD_SPINE_PAINT);
+        } finally {
+            ONE_CARD_SPINE_PAINT.setShader(null);
+        }
+    }
+
+    /**
+     * Resolves the post Column's inner top Y inside the outer post Box, anchoring to the actually
+     * placed right-pane footer when available so any outer padding stays aligned to the pixel.
+     */
+    private static float resolveSplitOriginY(CardLight light, OneCardBookSpread.SplitLayout split,
+                                             float density) {
+        final float fallback = split.topPadPx();
+        if (split.footerLocalTop() < 0) {
+            return fallback;
+        }
+        final float tolerancePx = ONE_CARD_SPINE_ANCHOR_TOLERANCE_DP * density;
+        final float expectedFooterTop = fallback + split.footerLocalTop();
+        final float footerTop = light.computeOneCardFooterTop(
+                Math.max(0f, expectedFooterTop - tolerancePx),
+                split.spineX() - 4f);
+        if (!Float.isNaN(footerTop) && Math.abs(footerTop - expectedFooterTop) <= tolerancePx) {
+            return footerTop - split.footerLocalTop();
+        }
+        return fallback;
+    }
+
+    /**
      * Draws up to {@link OneCardTopComment#MAX_COMMENTS} optional top-comment cards in the exact
-     * open vertical band between the post's content (plus its ambient glow) and its footer action bar.
+     * open vertical band between the post's content (plus its ambient glow) and its footer action
+     * bar, or inside the right-pane comment band in Book-Spread split mode.
      */
     private static void drawOneCardTopComment(ContentDrawScope scope, CardLight light, boolean hasHero) {
         if (!OneCardFeedPatch.isTopCommentEligiblePost(light.postKey)) {
@@ -1832,23 +1900,49 @@ final class AmbientCardLight {
         }
 
         final float gapAbovePx = OneCardTopComment.GAP_ABOVE_DP * density;
-        float availTop = Float.NEGATIVE_INFINITY;
-        if (hasHero) {
-            final float spreadPx = OneCardFeedPatch.getEffectiveGlowSpreadDp() * density;
-            availTop = SCRATCH_HERO_RECT.bottom + spreadPx + gapAbovePx;
-        }
-        final float contentBottom = light.computeOneCardContentBottom();
-        if (!Float.isNaN(contentBottom)) {
-            availTop = Math.max(availTop, contentBottom + gapAbovePx);
-        }
-        final float minFooterTop = hasHero ? SCRATCH_HERO_RECT.bottom : 0f;
-        final float footerTop = light.computeOneCardFooterTop(minFooterTop);
-        if (Float.isInfinite(availTop) || Float.isNaN(footerTop)) {
-            return;
+        final float gapBelowPx = OneCardTopComment.GAP_BELOW_DP * density;
+        final float left;
+        final float right;
+        final float availTop;
+        final float availBottom;
+        final float clipLeft;
+
+        OneCardBookSpread.SplitLayout split = OneCardBookSpread.getActiveSplitLayout(light.postKey, cardWidth);
+        if (split != null) {
+            if (split.reservedCommentPx() <= 0) {
+                return;
+            }
+            final float originY = resolveSplitOriginY(light, split, density);
+            availTop = originY + split.commentBandTop() + gapAbovePx;
+            availBottom = Math.min(cardHeight, originY + split.commentBandBottom() - gapBelowPx);
+            left = split.commentLeft();
+            right = split.commentRight();
+            clipLeft = split.spineX();
+        } else {
+            float stackedTop = Float.NEGATIVE_INFINITY;
+            if (hasHero) {
+                final float spreadPx = OneCardFeedPatch.getEffectiveGlowSpreadDp() * density;
+                stackedTop = SCRATCH_HERO_RECT.bottom + spreadPx + gapAbovePx;
+            }
+            final float contentBottom = light.computeOneCardContentBottom();
+            if (!Float.isNaN(contentBottom)) {
+                stackedTop = Math.max(stackedTop, contentBottom + gapAbovePx);
+            }
+            final float minFooterTop = Math.max(
+                    hasHero ? SCRATCH_HERO_RECT.bottom : 0f,
+                    Float.isNaN(contentBottom) ? 0f : contentBottom);
+            final float footerTop = light.computeOneCardFooterTop(minFooterTop, Float.NEGATIVE_INFINITY);
+            if (Float.isInfinite(stackedTop) || Float.isNaN(footerTop)) {
+                return;
+            }
+            availTop = stackedTop;
+            availBottom = Math.min(cardHeight, footerTop - gapBelowPx);
+            final float sideMarginPx = OneCardFeedPatch.SIDE_MARGIN_DP * density;
+            left = sideMarginPx;
+            right = cardWidth - sideMarginPx;
+            clipLeft = 0f;
         }
 
-        final float availBottom = Math.min(cardHeight, footerTop - OneCardTopComment.GAP_BELOW_DP * density);
-        final float sideMarginPx = OneCardFeedPatch.SIDE_MARGIN_DP * density;
         final boolean isDark = RoundedPostCardsPatch.isDarkTheme();
         final int baseRgb = light.hasColor ? light.singleCurrent : getFallbackGray(isDark);
         final int accentRgb = isDark
@@ -1857,10 +1951,10 @@ final class AmbientCardLight {
 
         Canvas canvas = scope.patch_getCanvas().patch_getNativeCanvas();
         final int saved = canvas.save();
-        canvas.clipRect(0f, 0f, cardWidth, cardHeight);
+        canvas.clipRect(clipLeft, 0f, cardWidth, cardHeight);
         try {
-            OneCardTopComment.drawCards(canvas, sideMarginPx, availTop,
-                    cardWidth - sideMarginPx, availBottom, comments, accentRgb, isDark, density);
+            OneCardTopComment.drawCards(canvas, left, availTop,
+                    right, availBottom, comments, accentRgb, isDark, density);
         } finally {
             canvas.restoreToCount(saved);
         }
@@ -2534,7 +2628,7 @@ final class AmbientCardLight {
             return Float.isInfinite(maxBottom) ? Float.NaN : maxBottom;
         }
 
-        float computeOneCardFooterTop(float minValidTop) {
+        float computeOneCardFooterTop(float minValidTop, float minValidLeft) {
             float minTop = Float.POSITIVE_INFINITY;
             for (int i = oneCardFooterNodes.size() - 1; i >= 0; i--) {
                 LayoutCoordinates node = oneCardFooterNodes.get(i);
@@ -2544,17 +2638,20 @@ final class AmbientCardLight {
                 }
                 if (getRelativeRect(coordinates, node, SCRATCH_MEDIA_RECT)
                         && SCRATCH_MEDIA_RECT.height() > 0f
-                        && SCRATCH_MEDIA_RECT.top >= minValidTop) {
+                        && SCRATCH_MEDIA_RECT.top >= minValidTop
+                        && SCRATCH_MEDIA_RECT.left >= minValidLeft) {
                     minTop = Math.min(minTop, SCRATCH_MEDIA_RECT.top);
                 }
             }
             return Float.isInfinite(minTop) ? Float.NaN : minTop;
         }
 
-        boolean computeOneCardTextRect(float cardWidth, float cardHeight, float sideMarginPx, RectF out) {
+        boolean computeOneCardTextRect(float cardWidth, float cardHeight, RectF out) {
             if (oneCardTextNodes.isEmpty()) {
                 return false;
             }
+            float minLeft = Float.POSITIVE_INFINITY;
+            float maxRight = Float.NEGATIVE_INFINITY;
             float minTop = Float.POSITIVE_INFINITY;
             float maxBottom = Float.NEGATIVE_INFINITY;
             for (int i = oneCardTextNodes.size() - 1; i >= 0; i--) {
@@ -2564,16 +2661,19 @@ final class AmbientCardLight {
                     continue;
                 }
                 if (getRelativeRect(coordinates, node, SCRATCH_MEDIA_RECT)
+                        && SCRATCH_MEDIA_RECT.width() > 0f
                         && SCRATCH_MEDIA_RECT.height() > 0f) {
+                    minLeft = Math.min(minLeft, SCRATCH_MEDIA_RECT.left);
+                    maxRight = Math.max(maxRight, SCRATCH_MEDIA_RECT.right);
                     minTop = Math.min(minTop, SCRATCH_MEDIA_RECT.top);
                     maxBottom = Math.max(maxBottom, SCRATCH_MEDIA_RECT.bottom);
                 }
             }
-            if (minTop >= maxBottom || cardWidth <= sideMarginPx * 2f) {
+            if (minLeft >= maxRight || minTop >= maxBottom) {
                 return false;
             }
-            out.set(sideMarginPx, Math.max(0f, minTop),
-                    cardWidth - sideMarginPx, Math.min(cardHeight, maxBottom));
+            out.set(Math.max(0f, minLeft), Math.max(0f, minTop),
+                    Math.min(cardWidth, maxRight), Math.min(cardHeight, maxBottom));
             return out.width() > 0f && out.height() > 0f;
         }
 
@@ -3003,6 +3103,11 @@ final class AmbientCardLight {
                 }
             }
             if (light != null && light.isOneCard) {
+                try {
+                    drawOneCardBookSpine(scope, light);
+                } catch (Exception ex) {
+                    Logger.printException(() -> "AmbientCardLight CardInnerDraw spine failure", ex);
+                }
                 try {
                     drawOneCardTopComment(scope, light, drawOneCardRim);
                 } catch (Exception ex) {
