@@ -232,9 +232,10 @@ public final class SeeThroughStatusBarPatch {
      * @param modifier Modifier of the app bar content, which is below the status bar.
      */
     public static Object getAppBarModifier(Modifier modifier) {
-        return isEnabled()
+        Object result = isEnabled()
                 ? modifier.patch_drawWithContent(AppBarDraw.INSTANCE)
                 : modifier;
+        return OneCardFeedPatch.attachHomeTopBarBounds(result);
     }
 
     /**

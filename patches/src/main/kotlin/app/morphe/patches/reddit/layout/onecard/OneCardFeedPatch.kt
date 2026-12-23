@@ -47,6 +47,7 @@ import app.morphe.patches.reddit.layout.posttext.RichTextSectionToStringFingerpr
 import app.morphe.patches.reddit.layout.posttext.showPostTextInFeedPatch
 import app.morphe.patches.reddit.layout.quickbuttons.quickButtonsPatch
 import app.morphe.patches.reddit.layout.snapscroll.snapFeedScrollPatch
+import app.morphe.patches.reddit.layout.statusbar.seeThroughStatusBarPatch
 import app.morphe.patches.reddit.layout.volumekeys.FeedVisibleItemsFingerprint
 import app.morphe.patches.reddit.layout.volumekeys.LazyListRequestScrollToItemFingerprint
 import app.morphe.patches.reddit.layout.volumekeys.volumeKeyNavigationPatch
@@ -165,6 +166,7 @@ val oneCardFeedPatch = patch(
         fullWidthFeedMediaPatch,
         volumeKeyNavigationPatch,
         snapFeedScrollPatch,
+        seeThroughStatusBarPatch,
         showPostTextInFeedPatch,
         customizePostLayoutPatch,
         hidePostButtonsPatch,

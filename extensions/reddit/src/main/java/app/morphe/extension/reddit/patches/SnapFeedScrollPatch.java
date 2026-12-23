@@ -176,11 +176,18 @@ public final class SnapFeedScrollPatch {
             final int shownTop = oneCard
                     ? viewportStart + Math.max(Math.round(contentOffsetTop * density), Math.max(0, -viewportStart))
                     : viewportStart + Math.round(contentOffsetTop * density);
-            // Top bar of a custom feed is above the feed and does not hide; One Card always aligns
-            // below the shown top bar so the top of the post is never clipped.
-            final int hiddenTop = customFeed || oneCard
-                    ? shownTop
-                    : viewportStart + SeeThroughStatusBarPatch.getFeedTopInset();
+            // Top bar of a custom feed is above the feed and does not hide. One Card reclaims the
+            // collapsed top bar only on Home-pager feeds whose app bar is actively observed.
+            final int hiddenTop;
+            if (customFeed) {
+                hiddenTop = shownTop;
+            } else if (oneCard) {
+                hiddenTop = OneCardFeedPatch.canCollapseTopBarForFeed(state)
+                        ? Math.min(shownTop, viewportStart + OneCardFeedPatch.getHiddenTopOffsetPx())
+                        : shownTop;
+            } else {
+                hiddenTop = viewportStart + SeeThroughStatusBarPatch.getFeedTopInset();
+            }
 
             FeedLayout layout = feedLayouts.get(state);
             if (layout == null) {
@@ -219,11 +226,14 @@ public final class SnapFeedScrollPatch {
                     && Math.abs(velocity) < ONE_CARD_FLICK_MIN_VELOCITY_DP * density;
             final int snapDistance;
             if (isSlowRelease) {
+                final int snapTop = OneCardFeedPatch.isHomeTopBarHiddenForFeed(state)
+                        ? hiddenTop
+                        : shownTop;
                 LazyListItem nextItem = findItem(items, currentIndex + 1);
-                final int toCurrent = currentOffset - shownTop;
+                final int toCurrent = currentOffset - snapTop;
                 boolean snappedToNext = false;
                 if (nextItem != null) {
-                    final int toNext = nextItem.patch_getOffset() - shownTop;
+                    final int toNext = nextItem.patch_getOffset() - snapTop;
                     snappedToNext = Math.abs(toNext) < Math.abs(toCurrent);
                     snapDistance = snappedToNext ? toNext : toCurrent;
                 } else {
