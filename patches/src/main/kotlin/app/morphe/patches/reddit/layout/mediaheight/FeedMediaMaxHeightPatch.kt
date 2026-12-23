@@ -17,6 +17,7 @@ import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.returnEarly
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -36,6 +37,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import java.util.logging.Logger
 
 /**
@@ -273,6 +276,8 @@ private fun patchFeedImages(cropField: FieldReference, contentScaleType: String)
             liftImageScreenHeightCap()
         }
     }
+
+    preserveLoadedPainterAspectRatio()
 }
 
 /**
@@ -378,5 +383,96 @@ private fun MutableMethod.liftImageScreenHeightCap() {
             invoke-static { v$screenHeightRegister, v$widthRegister }, $EXTENSION_CLASS->getMaxImageHeightPx(II)I
             move-result v$screenHeightRegister
         """
+    )
+}
+
+/**
+ * Tail of Reddit's async Compose painter `getIntrinsicSize()`: returns the fixed `ImageSize.Px`
+ * directly when non-null, otherwise reads the loaded inner `Painter.getIntrinsicSize()`.
+ */
+private val FIXED_PAINTER_SIZE_RETURN_OPCODES = listOf(
+    Opcode.IGET_WIDE,
+    Opcode.RETURN_WIDE,
+    Opcode.CHECK_CAST,
+    Opcode.INVOKE_VIRTUAL,
+    Opcode.MOVE_RESULT_OBJECT,
+    Opcode.CHECK_CAST,
+    Opcode.INVOKE_VIRTUAL
+)
+
+private const val COMPOSE_SIZE_UNSPECIFIED = 0x7FC00000_7FC00000L
+
+/**
+ * Fits the loaded drawable's aspect ratio inside the fixed `ImageSize.Px` reported by Reddit's
+ * two async Compose painters, preventing tall uncropped images (whose decode height was clamped
+ * to 4096px or the window height) from being vertically squished.
+ */
+private fun preserveLoadedPainterAspectRatio() {
+    val painterMatches = AsyncPainterOnDrawFingerprint.matchAll()
+    if (painterMatches.size != 2) {
+        throw PatchException("Expected 2 async image painter classes, found ${painterMatches.size}")
+    }
+    painterMatches.forEach { match ->
+        val sizeUnspecified = literal(COMPOSE_SIZE_UNSPECIFIED)
+        val intrinsicSizeMethod = match.classDef.methods.singleOrNull { method ->
+            method.parameterTypes.isEmpty() &&
+                method.returnType == "J" &&
+                method.implementation?.instructions?.any { sizeUnspecified.matches(method, it) } == true
+        } ?: throw PatchException(
+            "Could not find getIntrinsicSize() in ${match.originalClassDef.type}"
+        )
+        intrinsicSizeMethod.hookFixedSizeIntrinsicReturn()
+    }
+}
+
+private fun MutableMethod.hookFixedSizeIntrinsicReturn() {
+    val patternSize = FIXED_PAINTER_SIZE_RETURN_OPCODES.size
+    val igetIndex = (0..instructions.size - patternSize).singleOrNull { start ->
+        FIXED_PAINTER_SIZE_RETURN_OPCODES.indices.all { offset ->
+            instructions[start + offset].opcode == FIXED_PAINTER_SIZE_RETURN_OPCODES[offset]
+        }
+    } ?: throw PatchException("Could not find fixed intrinsic size return in $definingClass->$name")
+
+    val igetWide = getInstruction<TwoRegisterInstruction>(igetIndex)
+    val sizeReg = igetWide.registerB
+    val sizeField = igetWide.getReference<FieldReference>()
+        ?: throw PatchException("Missing Size field reference in $definingClass->$name")
+    val stateCast = getInstruction<OneRegisterInstruction>(igetIndex + 2)
+    val stateReg = stateCast.registerA
+    val stateType = stateCast.getReference<TypeReference>()
+        ?: throw PatchException("Missing painter state type in $definingClass->$name")
+    val getValueRef = getInstruction(igetIndex + 3).getReference<MethodReference>()
+        ?: throw PatchException("Missing getValue() reference in $definingClass->$name")
+    val painterType = getInstruction(igetIndex + 5).getReference<TypeReference>()
+        ?: throw PatchException("Missing Painter type in $definingClass->$name")
+    val intrinsicSizeRef = getInstruction(igetIndex + 6).getReference<MethodReference>()
+        ?: throw PatchException("Missing Painter.getIntrinsicSize() in $definingClass->$name")
+
+    val registerCount = implementation?.registerCount ?: 0
+    if (registerCount < 7 || stateReg >= 16 || sizeReg >= 16 || sizeReg in 0..4 || stateReg == 4) {
+        throw PatchException(
+            "Unexpected registers in $definingClass->$name (count=$registerCount, state=v$stateReg, size=v$sizeReg)"
+        )
+    }
+
+    addInstructions(
+        igetIndex,
+        """
+            invoke-static { }, $EXTENSION_CLASS->shouldUseAspectRatioSizing()Z
+            move-result v4
+            if-eqz v4, :return_requested
+            check-cast v$stateReg, $stateType
+            invoke-virtual { v$stateReg }, $getValueRef
+            move-result-object v2
+            if-eqz v2, :return_requested
+            check-cast v2, $painterType
+            invoke-virtual { v2 }, $intrinsicSizeRef
+            move-result-wide v2
+            iget-wide v0, v$sizeReg, $sizeField
+            invoke-static { v0, v1, v2, v3 }, $EXTENSION_CLASS->getPainterIntrinsicSize(JJ)J
+            move-result-wide v0
+            return-wide v0
+        """,
+        ExternalLabel("return_requested", getInstruction(igetIndex))
     )
 }

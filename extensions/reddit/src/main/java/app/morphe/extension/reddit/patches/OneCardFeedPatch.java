@@ -1079,8 +1079,8 @@ public final class OneCardFeedPatch {
         }
         try {
             PageMetrics metrics = getPageMetrics();
-            final float topPad = metrics.compact ? COLUMN_COMPACT_PAD_DP : COLUMN_TOP_PAD_DP;
-            final float bottomPad = metrics.compact ? COLUMN_COMPACT_PAD_DP : COLUMN_BOTTOM_PAD_DP;
+            final float topPad = getColumnTopPadDp(metrics.compact);
+            final float bottomPad = getColumnBottomPadDp(metrics.compact);
 
             Object result = modifier;
             if (metrics.bottomReserveDp > 0f) {
@@ -1137,7 +1137,8 @@ public final class OneCardFeedPatch {
             }
 
             final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
-            final float leftFraction = OneCardBookSpread.getLeftFraction(info.isCardHero);
+            final float leftFraction = OneCardBookSpread.getLeftFraction(
+                    info.isCardHero, info.mediaAspectRatio, metrics.feedWidthDp);
             final float density = getSafeDensity();
             final float commentWidthDp = OneCardBookSpread.estimateCommentWidthDp(
                     metrics.feedWidthDp, leftFraction, spreadDp, density);
@@ -1149,7 +1150,7 @@ public final class OneCardFeedPatch {
             final float extraGapDp = OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP;
             OneCardTopComment.CommentPlan commentPlan =
                     computeCommentPlanForWidth(info, metrics, true, commentWidthDp, extraGapDp, density);
-            final float topPadDp = metrics.compact ? COLUMN_COMPACT_PAD_DP : COLUMN_TOP_PAD_DP;
+            final float topPadDp = getColumnTopPadDp(metrics.compact);
             return new OneCardBookSpread.BookSpreadMeasurePolicy(
                     policy, info.fullId, info.splitRoles, info.weightedLeftIndex,
                     leftFraction, spreadDp, topPadDp, metrics.compact, commentPlan);
@@ -1182,12 +1183,33 @@ public final class OneCardFeedPatch {
                 : (stableCompact ? GLOW_COMPACT_TOP_GAP_DP : GLOW_TOP_GAP_DP);
         final float bottomGapDp = stableTight ? GLOW_TIGHT_GAP_DP
                 : (stableCompact ? GLOW_COMPACT_BOTTOM_GAP_DP : GLOW_BOTTOM_GAP_DP);
-        final float colPadDp = stableCompact
-                ? COLUMN_COMPACT_PAD_DP * 2f
-                : COLUMN_TOP_PAD_DP + COLUMN_BOTTOM_PAD_DP;
         return OneCardBookSpread.shouldSplitMedia(
                 info.mediaAspectRatio, metrics.feedWidthDp, stableH,
-                stableSpreadDp, topGapDp, bottomGapDp, colPadDp);
+                stableSpreadDp, topGapDp, bottomGapDp,
+                getColumnTopPadDp(stableCompact), getColumnBottomPadDp(stableCompact));
+    }
+
+    /**
+     * @return True when {@link #getColumnMeasurePolicy} will actually wrap this post in a
+     *         Book-Spread split (both eligible and wide enough for the right-pane comment column).
+     */
+    private static boolean isSplitLayoutActive(PostLayoutInfo info, PageMetrics metrics,
+                                               float configuredSpreadDp, float spreadDp) {
+        if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, isBookSpreadEnabled())) {
+            return false;
+        }
+        final float leftFraction = OneCardBookSpread.getLeftFraction(
+                info.isCardHero, info.mediaAspectRatio, metrics.feedWidthDp);
+        return OneCardBookSpread.estimateCommentWidthDp(
+                metrics.feedWidthDp, leftFraction, spreadDp, getSafeDensity()) > 0f;
+    }
+
+    static float getColumnTopPadDp(boolean compact) {
+        return compact ? COLUMN_COMPACT_PAD_DP : COLUMN_TOP_PAD_DP;
+    }
+
+    static float getColumnBottomPadDp(boolean compact) {
+        return compact ? COLUMN_COMPACT_PAD_DP : COLUMN_BOTTOM_PAD_DP;
     }
 
     /**
@@ -1273,7 +1295,7 @@ public final class OneCardFeedPatch {
                 return shape != null ? ((Modifier) collapsed).patch_clip(shape) : collapsed;
             }
             if (unwrapped instanceof MediaSection) {
-                return buildMediaBoxModifier(modifier, unwrapped, metrics);
+                return buildMediaBoxModifier(modifier, unwrapped, info, metrics);
             }
             // Check card-hero before FlexSection because LinkCardSection extends FlexSection.
             if (info.isInCardHero(section, unwrapped)) {
@@ -1324,12 +1346,28 @@ public final class OneCardFeedPatch {
                 : (metrics.compact ? GLOW_COMPACT_BOTTOM_GAP_DP : GLOW_BOTTOM_GAP_DP);
     }
 
-    private static Object buildMediaBoxModifier(Object modifier, Object section, PageMetrics metrics) {
-        // Reserve the exact glow spread plus breathing room outside the framed media Box so the
-        // ambient light finishes cleanly before the header above and the title below.
-        final float spreadDp = computeEffectiveGlowSpreadDp(AmbientCardLight.getConfiguredSpreadDp(), metrics);
-        final float topPad = spreadDp + getGlowTopGapDp(metrics);
-        final float bottomPad = spreadDp + getGlowBottomGapDp(metrics);
+    private static float getHeroTopPadDp(float spreadDp, PageMetrics metrics, boolean isSplit) {
+        return isSplit
+                ? OneCardBookSpread.computeSplitHeroPadDp(spreadDp, getColumnTopPadDp(metrics.compact))
+                : spreadDp + getGlowTopGapDp(metrics);
+    }
+
+    private static float getHeroBottomPadDp(float spreadDp, PageMetrics metrics, boolean isSplit) {
+        return isSplit
+                ? OneCardBookSpread.computeSplitHeroPadDp(spreadDp, getColumnBottomPadDp(metrics.compact))
+                : spreadDp + getGlowBottomGapDp(metrics);
+    }
+
+    private static Object buildMediaBoxModifier(Object modifier, Object section,
+                                                PostLayoutInfo info, PageMetrics metrics) {
+        // Reserve the glow spread outside the framed media Box. In stacked mode, also keep text
+        // breathing room before the header and title; in Book-Spread, the left pane holds only the
+        // hero so it can expand vertically while keeping the glow unclipped and above the dock.
+        final float configuredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
+        final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
+        final boolean isSplit = isSplitLayoutActive(info, metrics, configuredSpreadDp, spreadDp);
+        final float topPad = getHeroTopPadDp(spreadDp, metrics, isSplit);
+        final float bottomPad = getHeroBottomPadDp(spreadDp, metrics, isSplit);
         Object result = applyWeight(modifier, 1f, false);
         result = ((OneCardModifier) result).patch_fillMaxWidth();
         result = ((Modifier) result).patch_padding(SIDE_MARGIN_DP, topPad, SIDE_MARGIN_DP, bottomPad);
@@ -1365,9 +1403,11 @@ public final class OneCardFeedPatch {
         final boolean isFirst = section == info.firstCardSection;
         final boolean isLast = section == info.lastCardSection;
         final boolean isWeighted = section == info.weightedCardSection;
-        final float spreadDp = computeEffectiveGlowSpreadDp(AmbientCardLight.getConfiguredSpreadDp(), metrics);
-        final float outerTopGap = spreadDp + getGlowTopGapDp(metrics);
-        final float outerBottomGap = spreadDp + getGlowBottomGapDp(metrics);
+        final float configuredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
+        final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
+        final boolean isSplit = isSplitLayoutActive(info, metrics, configuredSpreadDp, spreadDp);
+        final float outerTopGap = getHeroTopPadDp(spreadDp, metrics, isSplit);
+        final float outerBottomGap = getHeroBottomPadDp(spreadDp, metrics, isSplit);
         final float innerVPad = metrics.compact
                 ? CARD_HERO_COMPACT_VERTICAL_PAD_DP
                 : (unwrapped instanceof LinkCardSection
@@ -1957,6 +1997,32 @@ public final class OneCardFeedPatch {
     @Nullable
     private static Object getFitVideoResizeMode() {
         return null; // Modified during patching.
+    }
+
+    /**
+     * Injection point. Keeps Reddit's native {@code 1/N} gallery counter badge visible on
+     * multi-photo posts instead of fading it out after 3 seconds (which can expire while a post
+     * is still pre-composed off-screen in One Card mode).
+     */
+    public static boolean shouldKeepGalleryCounterVisible() {
+        return isEnabled();
+    }
+
+    /**
+     * Injection point. Reddit offsets gallery pagination dots by {@code desiredHeight - actualHeight}
+     * to lift them above a caption footer (a negative value). When One Card's aspect-ratio Box
+     * constrains a gallery shorter than its full-window desired height, that delta turns positive
+     * and pushes the dots off the bottom edge; clamp it to {@code <= 0} so dots stay visible.
+     */
+    public static float clampGalleryIndicatorOffsetDp(float offsetDp) {
+        return clampGalleryIndicatorOffsetDp(offsetDp, isEnabled());
+    }
+
+    static float clampGalleryIndicatorOffsetDp(float offsetDp, boolean enabled) {
+        if (!enabled || Float.isNaN(offsetDp)) {
+            return offsetDp;
+        }
+        return Math.min(0f, offsetDp);
     }
 
     /**

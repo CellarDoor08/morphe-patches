@@ -87,13 +87,16 @@ public final class OneCardBookSpread {
 
     private static final float MIN_HERO_WIDTH_DP = 260f;
     private static final float MIN_COMMENT_WIDTH_DP = 240f;
-    private static final float MEDIA_LEFT_FRACTION = 0.56f;
+    private static final float MEDIA_PORTRAIT_LEFT_FRACTION = 0.58f;
+    private static final float MEDIA_WIDE_LEFT_FRACTION = 0.62f;
     private static final float CARD_LEFT_FRACTION = 0.52f;
 
     // Combined with SIDE_MARGIN_DP (16dp) inside the hero Box and Reddit's own 16dp section padding
-    // on the right, these give 20dp outer margins and 24dp from the spine to right-pane text.
-    private static final float LEFT_OUTER_INSET_DP = 4f;
-    private static final float SPINE_GLOW_GAP_DP = 10f;
+    // on the right, these give a 16dp left margin (matching stacked mode), 20dp right margin, and
+    // 24dp from the spine to right-pane text while keeping the glow clear of the spine hairline.
+    private static final float LEFT_OUTER_INSET_DP = 0f;
+    private static final float SPINE_GLOW_GAP_DP = 4f;
+    private static final float SPLIT_GLOW_EDGE_GAP_DP = 2f;
     private static final float SPINE_RIGHT_GAP_DP = 8f;
     private static final float RIGHT_OUTER_INSET_DP = 4f;
     private static final float SPINE_VERTICAL_INSET_DP = 18f;
@@ -220,8 +223,37 @@ public final class OneCardBookSpread {
                 && pageHeightDp >= MIN_PAGE_HEIGHT_DP;
     }
 
-    static float getLeftFraction(boolean isCardHero) {
-        return isCardHero ? CARD_LEFT_FRACTION : MEDIA_LEFT_FRACTION;
+    /**
+     * Picks the left-pane width fraction: wider for square/landscape media and slightly wider for
+     * portrait media, while keeping the right-pane comment cards at least
+     * {@link #MIN_COMMENT_WIDTH_DP} wide on narrower eligible screens (such as 720dp zoomed).
+     */
+    static float getLeftFraction(boolean isCardHero, float mediaAspectRatio, float feedWidthDp) {
+        if (isCardHero) {
+            return CARD_LEFT_FRACTION;
+        }
+        final float desired = mediaAspectRatio >= 1f
+                ? MEDIA_WIDE_LEFT_FRACTION
+                : MEDIA_PORTRAIT_LEFT_FRACTION;
+        if (feedWidthDp <= 0f) {
+            return desired;
+        }
+        final float rightChromeDp = SPINE_RIGHT_GAP_DP + RIGHT_OUTER_INSET_DP
+                + OneCardFeedPatch.SIDE_MARGIN_DP * 2f;
+        final float maxForComments = (feedWidthDp - rightChromeDp
+                - MIN_COMMENT_WIDTH_DP - MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
+        return Math.max(CARD_LEFT_FRACTION, Math.min(desired, maxForComments));
+    }
+
+    /**
+     * Vertical padding for the left-pane hero inside the already-padded post Column. Because no
+     * header or title sits above or below the hero in Book-Spread, the Column's own edge padding
+     * counts toward the ambient glow's clearance so the glow stays unclipped inside the outer Box
+     * and clear of the bottom dock without wasting vertical media space.
+     */
+    static float computeSplitHeroPadDp(float spreadDp, float columnPadDp) {
+        final float needed = Math.max(0f, spreadDp) + SPLIT_GLOW_EDGE_GAP_DP;
+        return Math.max(0f, needed - Math.max(0f, columnPadDp));
     }
 
     /**
@@ -231,24 +263,28 @@ public final class OneCardBookSpread {
      */
     static boolean shouldSplitMedia(float aspectRatio, float feedWidthDp, float stablePageHeightDp,
                                     float spreadDp, float glowTopGapDp, float glowBottomGapDp,
-                                    float columnVerticalPadDp) {
+                                    float columnTopPadDp, float columnBottomPadDp) {
         if (aspectRatio <= 0f) {
             // Unknown aspect ratio: stay stacked so we never shrink an unmeasured wide video.
             return false;
         }
+        final float safeSpread = Math.max(0f, spreadDp);
         final float sideMargin = OneCardFeedPatch.SIDE_MARGIN_DP;
-        final float rightClearance = Math.max(sideMargin, Math.max(0f, spreadDp) + SPINE_GLOW_GAP_DP);
-        final float splitHeroW = feedWidthDp * MEDIA_LEFT_FRACTION
+        final float leftFraction = getLeftFraction(false, aspectRatio, feedWidthDp);
+        final float rightClearance = Math.max(sideMargin, safeSpread + SPINE_GLOW_GAP_DP);
+        final float splitHeroW = feedWidthDp * leftFraction
                 - LEFT_OUTER_INSET_DP - sideMargin - rightClearance;
         if (splitHeroW < MIN_HERO_WIDTH_DP) {
             return false;
         }
 
-        final float innerH = Math.max(1f, stablePageHeightDp - columnVerticalPadDp);
-        final float glowVertical = Math.max(0f, spreadDp) * 2f + glowTopGapDp + glowBottomGapDp;
+        final float innerH = Math.max(1f, stablePageHeightDp - columnTopPadDp - columnBottomPadDp);
+        final float stackedGlowVertical = safeSpread * 2f + glowTopGapDp + glowBottomGapDp;
+        final float splitGlowVertical = computeSplitHeroPadDp(safeSpread, columnTopPadDp)
+                + computeSplitHeroPadDp(safeSpread, columnBottomPadDp);
         final float stackedAvailW = Math.max(1f, feedWidthDp - sideMargin * 2f);
-        final float stackedAvailH = Math.max(1f, innerH - ESTIMATED_STACKED_CHROME_DP - glowVertical);
-        final float splitAvailH = Math.max(1f, innerH - glowVertical);
+        final float stackedAvailH = Math.max(1f, innerH - ESTIMATED_STACKED_CHROME_DP - stackedGlowVertical);
+        final float splitAvailH = Math.max(1f, innerH - splitGlowVertical);
 
         final float stackedFitW = Math.min(stackedAvailW, stackedAvailH * aspectRatio);
         final float splitFitW = Math.min(splitHeroW, splitAvailH * aspectRatio);
