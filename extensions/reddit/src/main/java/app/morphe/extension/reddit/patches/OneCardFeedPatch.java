@@ -209,16 +209,18 @@ public final class OneCardFeedPatch {
 
     static final float HERO_CORNER_DP = 20f;
     static final float SIDE_MARGIN_DP = 16f;
-    static final float DOCK_HEIGHT_DP = 44f;
-    static final float DOCK_HEIGHT_COMPACT_DP = 36f;
+    static final float DOCK_HEIGHT_DP = 38f;
+    static final float DOCK_HEIGHT_COMPACT_DP = 34f;
     static final float COMPACT_WINDOW_HEIGHT_DP = 480f;
     static final int CAPTION_MAX_LINES = 2;
+    private static final int SPLIT_CAPTION_MAX_LINES = 5;
+    private static final float TALL_TEXT_PAGE_HEIGHT_DP = 560f;
 
     private static final float MIN_PAGE_HEIGHT_DP = 160f;
     private static final float COMPACT_PAGE_HEIGHT_DP = 360f;
     private static final float TIGHT_PAGE_HEIGHT_DP = 260f;
     private static final float FALLBACK_TOP_BAR_DP = 56f;
-    private static final float HIDDEN_NAV_CLEARANCE_DP = 6f;
+    private static final float HIDDEN_NAV_CLEARANCE_DP = 2f;
     private static final float BOTTOM_RESERVE_CUSHION_DP = 4f;
     private static final float MIN_FEED_HEIGHT_FRACTION = 0.4f;
     private static final float METRIC_CHANGE_EPSILON_DP = 1f;
@@ -256,7 +258,18 @@ public final class OneCardFeedPatch {
     private static final long POST_STEP_REFRESH_MS = 100L;
     private static final long DOCK_REFRESH_DEBOUNCE_MS = 40L;
     private static final long REALIGN_DELAY_MS = 150L;
+    private static final float TOP_BAR_HIDDEN_TOLERANCE_DP = 4f;
+    private static final float TOP_BAR_SHOWN_THRESHOLD_DP = 12f;
+    private static final float TOP_BAR_REALIGN_TOLERANCE_DP = 4f;
+    private static final float TOP_BAR_REALIGN_EXTRA_SLACK_DP = 16f;
+    private static final long TOP_BAR_REALIGN_DELAY_MS = 380L;
+    private static final long TOP_BAR_REALIGN_QUIET_MS = 220L;
+    private static final int TOP_BAR_REALIGN_MAX_RETRIES = 6;
     private static final int MAX_ELIGIBLE_POSTS = 300;
+
+    private static final Set<String> HOME_PAGER_FEED_TYPES = Set.of(
+            "HOME", "POPULAR", "LATEST", "NEWS", "FOLLOWING", "ALL"
+    );
 
     private static final Set<String> ONE_CARD_FEED_TYPES = Set.of(
             "HOME", "POPULAR", "LATEST", "NEWS", "FOLLOWING", "ALL", "CUSTOM", "SUBREDDIT"
@@ -275,10 +288,13 @@ public final class OneCardFeedPatch {
 
     private static final Map<VisibilityFlow, String> feedTypesByFlow =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Object, String> feedTypesByListState =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Object, Boolean> oneCardListStates =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Object, PostLayoutInfo> postLayouts = new WeakHashMap<>();
     private static final Map<Object, Boolean> textSectionHasMedia = new WeakHashMap<>();
+    private static final Map<Object, Boolean> textSectionIsSplit = new WeakHashMap<>();
     private static final Map<Object, Boolean> oneCardVoteClicks = new WeakHashMap<>();
     private static final Set<String> topCommentEligiblePosts = Collections.newSetFromMap(
             new java.util.LinkedHashMap<>(64, 0.75f, true) {
@@ -303,7 +319,14 @@ public final class OneCardFeedPatch {
     private static boolean navBarHidden;
     private static float scrollDeltaAccumPx;
     private static long lastScrollDeltaAtMs;
+    private static long lastCardScrollAtMs;
     private static long suppressScrollDeltaUntilMs;
+
+    // Observed Home-pager top app bar collapse state (main thread).
+    private static WeakReference<LayoutCoordinates> homeTopBarCoordsRef = new WeakReference<>(null);
+    private static float lastHomeTopBarBottomPx = Float.NaN;
+    private static boolean homeTopBarHidden;
+    private static int topBarRealignRetries;
 
     // Active feed action bar scope (main thread, strictly around PostFooterFingerprint's call).
     private static boolean composingOneCardActionBar;
@@ -355,6 +378,7 @@ public final class OneCardFeedPatch {
     private static final Runnable BUMP_LAYOUT_TICK = OneCardFeedPatch::runBumpLayoutTick;
     private static final Runnable REFRESH_DOCK = OneCardFeedPatch::runRefreshDock;
     private static final Runnable REALIGN_POST = OneCardFeedPatch::runRealignPost;
+    private static final Runnable REALIGN_IF_MISALIGNED = OneCardFeedPatch::runRealignIfMisaligned;
 
     // endregion
 
@@ -499,6 +523,7 @@ public final class OneCardFeedPatch {
         suppressScrollDeltaUntilMs = SystemClock.uptimeMillis() + NAV_SCROLL_SUPPRESS_MS;
         scrollDeltaAccumPx = 0f;
         setNavBarHidden(forward);
+        scheduleTopBarRealign();
     }
 
     static void onSnapSlowRelease(boolean snappedToNext, boolean atFirstPost) {
@@ -510,6 +535,7 @@ public final class OneCardFeedPatch {
         } else if (atFirstPost) {
             setNavBarHidden(false);
         }
+        scheduleTopBarRealign();
     }
 
     /**
@@ -519,11 +545,14 @@ public final class OneCardFeedPatch {
      * @param deltaYPx Change in the card's Y offset (negative = scrolling down to the next post).
      */
     static void onCardScrolled(float deltaYPx) {
-        if (!isControllingNavBar() || deltaYPx == 0f) {
+        if (!isEnabled() || deltaYPx == 0f) {
             return;
         }
         final long now = SystemClock.uptimeMillis();
-        if (now < suppressScrollDeltaUntilMs) {
+        // Record every scroll movement (including spring snaps and side-rail mode) so top-bar
+        // realignment waits until the feed has actually settled.
+        lastCardScrollAtMs = now;
+        if (!isControllingNavBar() || now < suppressScrollDeltaUntilMs) {
             return;
         }
         final boolean directionFlipped = scrollDeltaAccumPx != 0f
@@ -569,6 +598,11 @@ public final class OneCardFeedPatch {
             }
         }
         if (listState != null) {
+            if (feedType != null) {
+                feedTypesByListState.put(listState, feedType.name());
+            } else {
+                feedTypesByListState.remove(listState);
+            }
             if (isOneCardFeedType(feedType)) {
                 oneCardListStates.put(listState, Boolean.TRUE);
             } else {
@@ -648,6 +682,110 @@ public final class OneCardFeedPatch {
 
     static Object attachFeedBounds(Object modifier) {
         return ((CardModifier) modifier).patch_onGloballyPositioned(FeedBoundsCallback.INSTANCE);
+    }
+
+    /**
+     * Attaches a bounds listener to the Home-pager top app bar (via
+     * {@link SeeThroughStatusBarPatch#getAppBarModifier}) so One Card can reclaim its height while
+     * it is collapsed, without ever assuming it is hidden.
+     */
+    static Object attachHomeTopBarBounds(Object modifier) {
+        if (!isEnabled() || !(modifier instanceof CardModifier cardModifier)) {
+            return modifier;
+        }
+        try {
+            return cardModifier.patch_onGloballyPositioned(HomeTopBarBoundsCallback.INSTANCE);
+        } catch (Exception ex) {
+            Logger.printException(() -> "OneCardFeedPatch attachHomeTopBarBounds failure", ex);
+            return modifier;
+        }
+    }
+
+    static boolean canCollapseTopBarForFeed(@Nullable Object listState) {
+        return canCollapseTopBarForFeed(listState, getCurrentFeedTopPx(), getSafeDensity());
+    }
+
+    private static boolean canCollapseTopBarForFeed(@Nullable Object listState,
+                                                    float feedTopPx, float density) {
+        if (!isEnabled() || listState == null) {
+            return false;
+        }
+        String feedType = feedTypesByListState.get(listState);
+        return feedType != null
+                && HOME_PAGER_FEED_TYPES.contains(feedType)
+                && isHomeTopBarAttached()
+                && isFeedEdgeToEdge(feedTopPx, density);
+    }
+
+    static boolean isHomeTopBarHiddenForFeed(@Nullable Object listState) {
+        return homeTopBarHidden && canCollapseTopBarForFeed(listState);
+    }
+
+    static float getHiddenTopOffsetPx(float feedTopPx) {
+        return Math.max(0f, systemTopPx - feedTopPx);
+    }
+
+    static int getHiddenTopOffsetPx() {
+        if (feedHeightPx > 0) {
+            return Math.round(getHiddenTopOffsetPx(feedTopInWindowPx));
+        }
+        return Math.max(0, SeeThroughStatusBarPatch.getFeedTopInset());
+    }
+
+    private static float getCurrentFeedTopPx() {
+        return feedHeightPx > 0 ? feedTopInWindowPx : 0f;
+    }
+
+    private static boolean isFeedEdgeToEdge(float feedTopPx, float density) {
+        return feedTopPx <= systemTopPx + TOP_BAR_HIDDEN_TOLERANCE_DP * density;
+    }
+
+    private static boolean isHomeTopBarAttached() {
+        LayoutCoordinates coords = homeTopBarCoordsRef.get();
+        return coords != null && coords.patch_isAttached();
+    }
+
+    static boolean computeNextTopBarHidden(boolean currentHidden, float bottomPx,
+                                           int statusTopPx, float density) {
+        // Hysteresis prevents mid-animation frames from thrashing layout back and forth.
+        if (bottomPx <= statusTopPx + TOP_BAR_HIDDEN_TOLERANCE_DP * density) {
+            return true;
+        }
+        if (bottomPx >= statusTopPx + TOP_BAR_SHOWN_THRESHOLD_DP * density) {
+            return false;
+        }
+        return currentHidden;
+    }
+
+    private static void onHomeTopBarBoundsChanged(LayoutCoordinates coordinates,
+                                                  float leftPx, float topPx,
+                                                  int widthPx, int heightPx) {
+        if (widthPx <= 0 || heightPx <= 0) {
+            return;
+        }
+        final int winW = windowWidthPx > 0
+                ? windowWidthPx
+                : Resources.getSystem().getDisplayMetrics().widthPixels;
+        if (leftPx >= winW || leftPx + widthPx <= 0f) {
+            return;
+        }
+        final boolean wasTracked = isHomeTopBarAttached();
+        homeTopBarCoordsRef = new WeakReference<>(coordinates);
+        final float bottomPx = topPx + heightPx;
+        lastHomeTopBarBottomPx = bottomPx;
+        if (windowHeightPx <= 0) {
+            return;
+        }
+        final boolean nextHidden = computeNextTopBarHidden(
+                homeTopBarHidden, bottomPx, systemTopPx, getSafeDensity());
+        if (nextHidden != homeTopBarHidden) {
+            homeTopBarHidden = nextHidden;
+            // recomputePageMetrics posts the Compose layout bump asynchronously (safe in placement).
+            recomputePageMetrics(true);
+            scheduleTopBarRealign();
+        } else if (!wasTracked) {
+            recomputePageMetrics(true);
+        }
     }
 
     /**
@@ -760,6 +898,7 @@ public final class OneCardFeedPatch {
     static void onWindowMetricsChanged(int winWidthPx, int winHeightPx,
                                        int sysTopPx, int sysBottomPx,
                                        int dockTopPx, boolean sizeChanged) {
+        final boolean topInsetChanged = windowHeightPx <= 0 || systemTopPx != sysTopPx;
         windowWidthPx = winWidthPx;
         windowHeightPx = winHeightPx;
         systemTopPx = sysTopPx;
@@ -769,7 +908,11 @@ public final class OneCardFeedPatch {
             // Reset stale feed bounds until the rotated/folded LazyColumn reports its new size.
             feedWidthPx = 0;
             feedHeightPx = 0;
+            lastHomeTopBarBottomPx = Float.NaN;
             pendingRealignAfterBounds = true;
+        } else if (topInsetChanged && isHomeTopBarAttached() && !Float.isNaN(lastHomeTopBarBottomPx)) {
+            homeTopBarHidden = computeNextTopBarHidden(
+                    homeTopBarHidden, lastHomeTopBarBottomPx, systemTopPx, getSafeDensity());
         }
         recomputePageMetrics(true);
         if (sizeChanged) {
@@ -827,9 +970,17 @@ public final class OneCardFeedPatch {
         }
 
         final float feedW = feedWidthPx > 0 ? feedWidthPx : winW;
-        final float feedTop = feedHeightPx > 0 ? feedTopInWindowPx : 0f;
+        final float feedTop = getCurrentFeedTopPx();
         final float feedHeight = feedHeightPx > 0 ? feedHeightPx : winH;
-        final float topOffsetPx = resolveTopOffsetPx(feedTop, density);
+        final ActiveFeed active = findActiveFeed();
+        final float shownTopOffsetPx = resolveShownTopOffsetPx(feedTop, density, active);
+        final float hiddenTopOffsetPx = Math.min(shownTopOffsetPx, getHiddenTopOffsetPx(feedTop));
+        final boolean canCollapse = active != null
+                && canCollapseTopBarForFeed(active.state, feedTop, density);
+        final float topOffsetPx = (canCollapse && homeTopBarHidden)
+                ? hiddenTopOffsetPx
+                : shownTopOffsetPx;
+        final float stableTopOffsetPx = canCollapse ? hiddenTopOffsetPx : shownTopOffsetPx;
 
         final float dockDp = getDockHeightDp(winH / density);
         final float hiddenDockTop = winH - systemBottomPx - (HIDDEN_NAV_CLEARANCE_DP + dockDp) * density;
@@ -842,7 +993,8 @@ public final class OneCardFeedPatch {
         }
 
         PageMetrics next = computePageMetrics(
-                feedTop, feedHeight, topOffsetPx, dockTop, hiddenDockTop, winW, winH, feedW, density);
+                feedTop, feedHeight, topOffsetPx, stableTopOffsetPx,
+                dockTop, hiddenDockTop, winW, winH, feedW, density);
         final boolean changed = Math.abs(next.pageHeightDp - cachedMetrics.pageHeightDp) >= METRIC_CHANGE_EPSILON_DP
                 || Math.abs(next.bottomReserveDp - cachedMetrics.bottomReserveDp) >= METRIC_CHANGE_EPSILON_DP
                 || Math.abs(next.feedWidthDp - cachedMetrics.feedWidthDp) >= METRIC_CHANGE_EPSILON_DP
@@ -862,27 +1014,31 @@ public final class OneCardFeedPatch {
 
     /**
      * Computes the exact visible post height and the pure-black bottom reserve that sits behind
-     * the Prev/Next dock and bottom navigation bar so the next post never peeks in — even if the
+     * the Prev/Next dock and bottom navigation bar so the next post never peeks in — even when the
      * top bar collapses or the post sits at {@code feedTopPx} with zero offset. Keeping
-     * {@code pageHeightDp + bottomReserveDp} independent of {@code dockTopPx} also prevents
-     * scroll jumps when the bottom navigation bar hides or reappears.
+     * {@code pageHeightDp + bottomReserveDp} independent of both {@code topOffsetPx} and
+     * {@code dockTopPx} prevents scroll jumps when either bar hides or reappears, while
+     * {@code stablePageHeightDp} uses the collapsed-bar bounds so Book-Spread never flips.
      */
     static PageMetrics computePageMetrics(float feedTopPx, float feedHeightPx,
-                                          float topOffsetPx, float dockTopPx,
-                                          float hiddenDockTopPx,
+                                          float topOffsetPx, float stableTopOffsetPx,
+                                          float dockTopPx, float hiddenDockTopPx,
                                           float windowWidthPx, float windowHeightPx,
                                           float feedWidthPx, float density) {
         final float safeDensity = density > 0f ? density : 1f;
         final float safeTopOffsetPx = Math.max(0f, topOffsetPx);
+        final float safeStableTopOffsetPx = Math.max(0f, stableTopOffsetPx);
         final float feedBottomPx = feedTopPx + Math.max(0f, feedHeightPx);
         final float coverBottomPx = Math.max(feedBottomPx, windowHeightPx);
         final float visibleTopPx = feedTopPx + safeTopOffsetPx;
+        final float stableVisibleTopPx = feedTopPx + safeStableTopOffsetPx;
         final float usableBottomPx = Math.min(feedBottomPx, dockTopPx);
         final float stableBottomPx = Math.min(feedBottomPx, hiddenDockTopPx);
 
         final float rawPageDp = (usableBottomPx - visibleTopPx) / safeDensity;
         final float pageHeightDp = Math.max(MIN_PAGE_HEIGHT_DP, rawPageDp);
-        final float stablePageHeightDp = Math.max(MIN_PAGE_HEIGHT_DP, (stableBottomPx - visibleTopPx) / safeDensity);
+        final float stablePageHeightDp = Math.max(
+                MIN_PAGE_HEIGHT_DP, (stableBottomPx - stableVisibleTopPx) / safeDensity);
         final float reservePx = Math.max(0f, coverBottomPx - usableBottomPx) + safeTopOffsetPx;
         final float bottomReserveDp = reservePx / safeDensity + BOTTOM_RESERVE_CUSHION_DP;
         final float feedWidthDp = Math.max(0f, feedWidthPx) / safeDensity;
@@ -899,11 +1055,11 @@ public final class OneCardFeedPatch {
         );
     }
 
-    private static float resolveTopOffsetPx(float feedTopPx, float density) {
+    private static float resolveShownTopOffsetPx(float feedTopPx, float density,
+                                                 @Nullable ActiveFeed active) {
         // Only edge-to-edge feeds draw behind the status/top bar; subreddit and custom feeds that
         // already start below their header must not inherit the Home feed's cached offset.
-        final boolean edgeToEdge = feedTopPx <= systemTopPx + 4f * density;
-        ActiveFeed active = findActiveFeed();
+        final boolean edgeToEdge = isFeedEdgeToEdge(feedTopPx, density);
         if (active != null) {
             final int viewportStart = active.state.patch_getViewportStart();
             final float fromPadding = Math.max(0, -viewportStart);
@@ -1056,10 +1212,13 @@ public final class OneCardFeedPatch {
             }
 
             final Boolean hasVisual = info.hasMedia || info.hasFlex;
+            final Boolean splitActive = isSplit
+                    && isSplitLayoutActive(info, metrics, lastConfiguredSpreadDp, spreadDp);
             for (int i = 0; i < sections.size(); i++) {
                 Object section = unwrapSection(sections.get(i));
                 if (section instanceof TitleSection || section instanceof BodyTextSection) {
                     textSectionHasMedia.put(section, hasVisual);
+                    textSectionIsSplit.put(section, splitActive);
                 }
             }
             return true;
@@ -1137,11 +1296,11 @@ public final class OneCardFeedPatch {
             }
 
             final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
-            final float leftFraction = OneCardBookSpread.getLeftFraction(
-                    info.isCardHero, info.mediaAspectRatio, metrics.feedWidthDp);
+            final SplitSizing sizing = computeStableSplitSizing(info, metrics, configuredSpreadDp);
             final float density = getSafeDensity();
             final float commentWidthDp = OneCardBookSpread.estimateCommentWidthDp(
-                    metrics.feedWidthDp, leftFraction, spreadDp, density);
+                    metrics.feedWidthDp, sizing.leftFraction(), spreadDp, density,
+                    info.isCardHero, sizing.naturalHeroWidthDp());
             if (commentWidthDp <= 0f) {
                 OneCardBookSpread.clearSplitLayout(info.fullId);
                 return policy;
@@ -1153,7 +1312,9 @@ public final class OneCardFeedPatch {
             final float topPadDp = getColumnTopPadDp(metrics.compact);
             return new OneCardBookSpread.BookSpreadMeasurePolicy(
                     policy, info.fullId, info.splitRoles, info.weightedLeftIndex,
-                    leftFraction, spreadDp, topPadDp, metrics.compact, commentPlan);
+                    sizing.leftFraction(), spreadDp, topPadDp,
+                    info.isCardHero, sizing.naturalHeroWidthDp(),
+                    metrics.compact, commentPlan);
         } catch (Exception ex) {
             Logger.printException(() -> "OneCardFeedPatch getColumnMeasurePolicy failure", ex);
             OneCardBookSpread.clearSplitLayout(info.fullId);
@@ -1161,10 +1322,37 @@ public final class OneCardFeedPatch {
         }
     }
 
+    private record SplitSizing(float leftFraction, float naturalHeroWidthDp) {
+    }
+
+    /**
+     * Computes the Book-Spread spine position and natural media width from
+     * {@code metrics.stablePageHeightDp} (collapsible bars hidden) so the spine stays steady and
+     * portrait media never gets squeezed when the top or bottom bar hides or reappears.
+     */
+    private static SplitSizing computeStableSplitSizing(PostLayoutInfo info, PageMetrics metrics,
+                                                        float configuredSpreadDp) {
+        final float stableH = metrics.stablePageHeightDp;
+        final boolean stableCompact = stableH < COMPACT_PAGE_HEIGHT_DP;
+        final boolean stableTight = stableH < TIGHT_PAGE_HEIGHT_DP;
+        final float stableSpreadDp = computeEffectiveGlowSpreadDp(
+                configuredSpreadDp, stableH, stableCompact, stableTight, true);
+        final float availHeroHeightDp = OneCardBookSpread.computeSplitAvailHeroHeightDp(
+                stableH, stableSpreadDp,
+                getColumnTopPadDp(stableCompact), getColumnBottomPadDp(stableCompact));
+        final float leftFraction = OneCardBookSpread.getLeftFraction(
+                info.isCardHero, info.mediaAspectRatio, metrics.feedWidthDp,
+                availHeroHeightDp, stableSpreadDp);
+        final float naturalHeroWidthDp = !info.isCardHero && info.mediaAspectRatio > 0f
+                ? availHeroHeightDp * info.mediaAspectRatio
+                : 0f;
+        return new SplitSizing(leftFraction, naturalHeroWidthDp);
+    }
+
     /**
      * Evaluates whether a post should use Book-Spread split. Media sizing is checked strictly
-     * against {@code metrics.stablePageHeightDp} (nav bar hidden) so showing or hiding the bottom
-     * navigation bar on Prev/Next never flips a post between split and stacked.
+     * against {@code metrics.stablePageHeightDp} (collapsible bars hidden) so showing or hiding
+     * the top or bottom bar never flips a post between split and stacked.
      */
     static boolean shouldUseBookSpread(PostLayoutInfo info, PageMetrics metrics,
                                        float configuredSpreadDp, boolean bookSpreadEnabled) {
@@ -1198,10 +1386,10 @@ public final class OneCardFeedPatch {
         if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, isBookSpreadEnabled())) {
             return false;
         }
-        final float leftFraction = OneCardBookSpread.getLeftFraction(
-                info.isCardHero, info.mediaAspectRatio, metrics.feedWidthDp);
+        final SplitSizing sizing = computeStableSplitSizing(info, metrics, configuredSpreadDp);
         return OneCardBookSpread.estimateCommentWidthDp(
-                metrics.feedWidthDp, leftFraction, spreadDp, getSafeDensity()) > 0f;
+                metrics.feedWidthDp, sizing.leftFraction(), spreadDp, getSafeDensity(),
+                info.isCardHero, sizing.naturalHeroWidthDp()) > 0f;
     }
 
     static float getColumnTopPadDp(boolean compact) {
@@ -1942,10 +2130,8 @@ public final class OneCardFeedPatch {
             }
             readLayoutTick();
             final boolean hasVisual = Boolean.TRUE.equals(textSectionHasMedia.get(section));
-            PageMetrics metrics = getPageMetrics();
-            final int cap = hasVisual
-                    ? (metrics.tight ? 1 : (metrics.compact ? 2 : 3))
-                    : (metrics.tight ? 2 : (metrics.compact ? 3 : 5));
+            final boolean isSplit = Boolean.TRUE.equals(textSectionIsSplit.get(section));
+            final int cap = computeTitleMaxLines(hasVisual, isSplit, getPageMetrics());
             return original > 0 ? Math.min(original, cap) : cap;
         } catch (Exception ex) {
             Logger.printException(() -> "OneCardFeedPatch capSelectedTitleMaxLines failure", ex);
@@ -1970,15 +2156,38 @@ public final class OneCardFeedPatch {
             }
             readLayoutTick();
             final boolean hasVisual = Boolean.TRUE.equals(textSectionHasMedia.get(section));
-            PageMetrics metrics = getPageMetrics();
-            final int cap = hasVisual
-                    ? (metrics.tight ? 1 : CAPTION_MAX_LINES)
-                    : (metrics.tight ? 3 : (metrics.compact ? 5 : 10));
+            final boolean isSplit = Boolean.TRUE.equals(textSectionIsSplit.get(section));
+            final int cap = computePreviewMaxLines(hasVisual, isSplit, getPageMetrics());
             return original > 0 ? Math.min(original, cap) : cap;
         } catch (Exception ex) {
             Logger.printException(() -> "OneCardFeedPatch capSelectedPreviewMaxLines failure", ex);
             return original;
         }
+    }
+
+    static int computeTitleMaxLines(boolean hasVisual, boolean isSplit, PageMetrics metrics) {
+        // In Book-Spread, the right pane does not compete with the photo's height, so media titles
+        // can use the same generous line cap as text posts.
+        if (hasVisual && !isSplit) {
+            return metrics.tight ? 1 : (metrics.compact ? 2 : 3);
+        }
+        return metrics.tight ? 2 : (metrics.compact ? 3 : 5);
+    }
+
+    static int computePreviewMaxLines(boolean hasVisual, boolean isSplit, PageMetrics metrics) {
+        if (hasVisual) {
+            if (isSplit) {
+                return metrics.tight ? 1 : (metrics.compact ? 3 : SPLIT_CAPTION_MAX_LINES);
+            }
+            return metrics.tight ? 1 : CAPTION_MAX_LINES;
+        }
+        if (metrics.tight) {
+            return 3;
+        }
+        if (metrics.compact) {
+            return 5;
+        }
+        return (isSplit || metrics.pageHeightDp >= TALL_TEXT_PAGE_HEIGHT_DP) ? 14 : 10;
     }
 
     @SuppressWarnings("SameReturnValue")
@@ -2176,7 +2385,7 @@ public final class OneCardFeedPatch {
         return null;
     }
 
-    private static int computeAlignedTopPx(ActiveFeed feed, float density) {
+    private static int computeShownAlignedTopPx(ActiveFeed feed, float density) {
         final int viewportStart = feed.state.patch_getViewportStart();
         if (feed.contentOffsetTopDp > 0f) {
             final int offsetPx = Math.round(feed.contentOffsetTopDp * density);
@@ -2186,6 +2395,15 @@ public final class OneCardFeedPatch {
             return viewportStart + Math.max(0, -viewportStart);
         }
         return 0;
+    }
+
+    private static int computeAlignedTopPx(ActiveFeed feed, float density) {
+        final int shownTop = computeShownAlignedTopPx(feed, density);
+        if (!isHomeTopBarHiddenForFeed(feed.state)) {
+            return shownTop;
+        }
+        final int hiddenTop = feed.state.patch_getViewportStart() + getHiddenTopOffsetPx();
+        return Math.min(shownTop, hiddenTop);
     }
 
     private static int getTotalItemsCount(LazyListState state) {
@@ -2358,6 +2576,78 @@ public final class OneCardFeedPatch {
         } catch (Exception ex) {
             Logger.printException(() -> "OneCardFeedPatch runRealignPost failure", ex);
         }
+    }
+
+    private static void scheduleTopBarRealign() {
+        topBarRealignRetries = 0;
+        MAIN_HANDLER.removeCallbacks(REALIGN_IF_MISALIGNED);
+        MAIN_HANDLER.postDelayed(REALIGN_IF_MISALIGNED, TOP_BAR_REALIGN_DELAY_MS);
+    }
+
+    private static void runRealignIfMisaligned() {
+        try {
+            if (!isEnabled() || isPostDetailShown()) {
+                return;
+            }
+            final long now = SystemClock.uptimeMillis();
+            if (now - lastCardScrollAtMs < TOP_BAR_REALIGN_QUIET_MS) {
+                if (topBarRealignRetries < TOP_BAR_REALIGN_MAX_RETRIES) {
+                    topBarRealignRetries++;
+                    MAIN_HANDLER.postDelayed(REALIGN_IF_MISALIGNED, TOP_BAR_REALIGN_QUIET_MS);
+                }
+                return;
+            }
+            ActiveFeed feed = findActiveFeed();
+            if (feed == null || !canCollapseTopBarForFeed(feed.state)) {
+                return;
+            }
+            List<?> items = feed.state.patch_getVisibleItems();
+            if (items.isEmpty()) {
+                return;
+            }
+
+            final float density = getSafeDensity();
+            final int shownTop = computeShownAlignedTopPx(feed, density);
+            final int hiddenTop = Math.min(shownTop,
+                    feed.state.patch_getViewportStart() + getHiddenTopOffsetPx());
+            final int targetTop = homeTopBarHidden ? hiddenTop : shownTop;
+            final int index = findCurrentIndex(items, targetTop);
+            LazyListItem item = findVisibleItem(items, index);
+            if (item == null) {
+                return;
+            }
+
+            // Only correct a top-bar-sized mismatch so a paused mid-drag finger is never yanked.
+            final int distance = Math.abs(item.patch_getOffset() - targetTop);
+            final int minShift = Math.round(TOP_BAR_REALIGN_TOLERANCE_DP * density);
+            final int maxShift = Math.max(0, shownTop - hiddenTop)
+                    + Math.round(TOP_BAR_REALIGN_EXTRA_SLACK_DP * density);
+            if (distance <= minShift || distance > maxShift) {
+                return;
+            }
+
+            suppressScrollDeltaUntilMs = now + NAV_SCROLL_SUPPRESS_MS;
+            scrollDeltaAccumPx = 0f;
+            feed.state.patch_requestScrollToItem(index, -targetTop);
+            lastKnownIndex = index;
+            scheduleDockRefresh();
+        } catch (Exception ex) {
+            Logger.printException(() -> "OneCardFeedPatch runRealignIfMisaligned failure", ex);
+        }
+    }
+
+    @Nullable
+    private static LazyListItem findVisibleItem(List<?> items, int index) {
+        if (index < 0) {
+            return null;
+        }
+        for (Object object : items) {
+            LazyListItem item = (LazyListItem) object;
+            if (item.patch_getIndex() == index) {
+                return item;
+            }
+        }
+        return null;
     }
 
     // endregion
@@ -2557,6 +2847,32 @@ public final class OneCardFeedPatch {
                 onFeedBoundsChanged(unpackFirst(origin), unpackSecond(origin), width, height);
             } catch (Exception ex) {
                 Logger.printException(() -> "OneCardFeedPatch FeedBoundsCallback failure", ex);
+            }
+            return null;
+        }
+    }
+
+    /**
+     * Explicit {@link Function1} class (never a lambda, so R8 keeps {@code invoke}) that observes
+     * the Home-pager top app bar's window bounds to detect when it has collapsed above the feed.
+     */
+    private static final class HomeTopBarBoundsCallback implements Function1<LayoutCoordinates, Object> {
+        private static final HomeTopBarBoundsCallback INSTANCE = new HomeTopBarBoundsCallback();
+
+        @Override
+        public Object invoke(LayoutCoordinates coordinates) {
+            try {
+                if (!coordinates.patch_isAttached()
+                        || !(coordinates instanceof WindowLayoutCoordinates windowCoords)) {
+                    return null;
+                }
+                final long size = coordinates.patch_getSize();
+                final int width = (int) (size >>> 32);
+                final int height = (int) size;
+                final long origin = windowCoords.patch_localToWindow(0L);
+                onHomeTopBarBoundsChanged(coordinates, unpackFirst(origin), unpackSecond(origin), width, height);
+            } catch (Exception ex) {
+                Logger.printException(() -> "OneCardFeedPatch HomeTopBarBoundsCallback failure", ex);
             }
             return null;
         }

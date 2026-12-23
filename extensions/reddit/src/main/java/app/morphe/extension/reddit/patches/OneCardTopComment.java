@@ -138,8 +138,9 @@ public final class OneCardTopComment {
     private static final float SCORE_TEXT_SP = 11.5f;
     private static final float BODY_TEXT_SP = 13.5f;
     private static final float BODY_LINE_MULTIPLIER = 1.24f;
-    private static final int MAX_BODY_LINES_SINGLE = 6;
-    private static final int MAX_BODY_LINES_PAIR = 4;
+    private static final int MAX_BODY_LINES_SINGLE = 10;
+    private static final int MIN_BODY_LINES_PAIR = 4;
+    private static final int MAX_BODY_LINES_PAIR = 8;
     private static final int MAX_RAW_MARKDOWN_CHARS = 2000;
 
     private static final String POST_ID_PREFIX = "t3_";
@@ -734,14 +735,22 @@ public final class OneCardTopComment {
             return new CommentPlan(oneCardDp, minOneCardDp, 0, 0);
         }
 
-        final float h1PairDp = (chromePx
-                + buildBodyLayout(comments.get(0).body, innerWidthPx, MAX_BODY_LINES_PAIR).getHeight()) / density;
-        final float h2PairDp = (chromePx
-                + buildBodyLayout(comments.get(1).body, innerWidthPx, MAX_BODY_LINES_PAIR).getHeight()) / density;
-        final float pairNeededDp = h1PairDp + GAP_BETWEEN_DP + h2PairDp
+        final int minTwoCardDp = estimatePairDp(
+                comments.get(0).body, comments.get(1).body,
+                innerWidthPx, chromePx, MIN_BODY_LINES_PAIR, extraGapDp, density);
+        final int twoCardDp = Math.max(minTwoCardDp, estimatePairDp(
+                comments.get(0).body, comments.get(1).body,
+                innerWidthPx, chromePx, MAX_BODY_LINES_PAIR, extraGapDp, density));
+        return new CommentPlan(oneCardDp, minOneCardDp, twoCardDp, minTwoCardDp);
+    }
+
+    private static int estimatePairDp(String firstBody, String secondBody, int innerWidthPx,
+                                      float chromePx, int maxLines, float extraGapDp, float density) {
+        final float h1Dp = (chromePx + buildBodyLayout(firstBody, innerWidthPx, maxLines).getHeight()) / density;
+        final float h2Dp = (chromePx + buildBodyLayout(secondBody, innerWidthPx, maxLines).getHeight()) / density;
+        final float neededDp = h1Dp + GAP_BETWEEN_DP + h2Dp
                 + TWO_CARD_EXTRA_BREATHING_DP + extraGapDp + PLAN_ROUNDING_CUSHION_DP;
-        final int twoCardDp = (int) Math.ceil(pairNeededDp);
-        return new CommentPlan(oneCardDp, minOneCardDp, twoCardDp, twoCardDp);
+        return (int) Math.ceil(neededDp);
     }
 
     /**
@@ -784,7 +793,7 @@ public final class OneCardTopComment {
             return;
         }
 
-        final float settle = Math.min(MAX_TOP_SETTLE_DP * density, (availHeight - cardHeight) * 0.25f);
+        final float settle = Math.min(MAX_TOP_SETTLE_DP * density, (availHeight - cardHeight) * 0.5f);
         final float top = availTop + Math.max(0f, settle);
         drawSingleCard(canvas, left, top, right, cardHeight, first, bodyLayout,
                 true, accentRgb, isDark, density);
@@ -794,20 +803,43 @@ public final class OneCardTopComment {
                                        float availHeight, int innerWidthPx, float chromePx,
                                        TopComment first, TopComment second,
                                        int accentRgb, boolean isDark, float density) {
-        StaticLayout layout1 = buildBodyLayout(first.body, innerWidthPx, MAX_BODY_LINES_PAIR);
-        StaticLayout layout2 = buildBodyLayout(second.body, innerWidthPx, MAX_BODY_LINES_PAIR);
-        final float h1 = chromePx + layout1.getHeight();
-        final float h2 = chromePx + layout2.getHeight();
+        int lines1 = MIN_BODY_LINES_PAIR;
+        int lines2 = MIN_BODY_LINES_PAIR;
+        StaticLayout layout1 = buildBodyLayout(first.body, innerWidthPx, lines1);
+        StaticLayout layout2 = buildBodyLayout(second.body, innerWidthPx, lines2);
         final float minBetween = GAP_BETWEEN_DP * density;
         final float breathing = TWO_CARD_EXTRA_BREATHING_DP * density;
-        if (h1 + minBetween + h2 + breathing > availHeight) {
+        final float maxCardsHeight = availHeight - minBetween - breathing;
+        if (chromePx * 2f + layout1.getHeight() + layout2.getHeight() > maxCardsHeight) {
             return false;
         }
 
+        // Grow truncated comments one line at a time (alternating fairly) while spacious room stays.
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            StaticLayout grown1 = tryGrowLayout(first.body, layout1, lines1, innerWidthPx,
+                    maxCardsHeight - chromePx * 2f - layout2.getHeight());
+            if (grown1 != null) {
+                layout1 = grown1;
+                lines1++;
+                grew = true;
+            }
+            StaticLayout grown2 = tryGrowLayout(second.body, layout2, lines2, innerWidthPx,
+                    maxCardsHeight - chromePx * 2f - layout1.getHeight());
+            if (grown2 != null) {
+                layout2 = grown2;
+                lines2++;
+                grew = true;
+            }
+        }
+
+        final float h1 = chromePx + layout1.getHeight();
+        final float h2 = chromePx + layout2.getHeight();
         final float slack = availHeight - (h1 + minBetween + h2);
         final float between = Math.min(MAX_GAP_BETWEEN_DP * density, minBetween + slack * 0.25f);
         final float remaining = Math.max(0f, availHeight - (h1 + between + h2));
-        final float settle = Math.min(MAX_TOP_SETTLE_DP * density, remaining * 0.25f);
+        final float settle = Math.min(MAX_TOP_SETTLE_DP * density, remaining * 0.5f);
         final float top1 = availTop + settle;
         final float top2 = top1 + h1 + between;
 
@@ -816,6 +848,21 @@ public final class OneCardTopComment {
         drawSingleCard(canvas, left, top2, right, h2, second, layout2,
                 false, accentRgb, isDark, density);
         return true;
+    }
+
+    @Nullable
+    private static StaticLayout tryGrowLayout(String body, StaticLayout current, int currentLines,
+                                              int innerWidthPx, float maxBodyHeightPx) {
+        if (currentLines >= MAX_BODY_LINES_PAIR || !isTruncated(current)) {
+            return null;
+        }
+        StaticLayout candidate = buildBodyLayout(body, innerWidthPx, currentLines + 1);
+        return candidate.getHeight() <= maxBodyHeightPx ? candidate : null;
+    }
+
+    private static boolean isTruncated(StaticLayout layout) {
+        final int lineCount = layout.getLineCount();
+        return lineCount > 0 && layout.getEllipsisCount(lineCount - 1) > 0;
     }
 
     private static void drawSingleCard(Canvas canvas, float left, float top, float right,
