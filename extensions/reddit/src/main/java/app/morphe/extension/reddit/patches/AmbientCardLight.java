@@ -23,6 +23,7 @@ import android.graphics.ComposeShader;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
@@ -2061,6 +2062,8 @@ final class AmbientCardLight {
         }
     }
 
+    private static final Path SCRATCH_GLOW_CUTOUT_PATH = new Path();
+
     /**
      * Draws a concentric rounded-rectangle glow around {@code lit} using four radial-gradient
      * corner quadrants centered at the card's actual corner centers and four matching linear
@@ -2087,10 +2090,24 @@ final class AmbientCardLight {
         final float oy0 = lit.top - spreadPx;
         final float oy1 = lit.bottom + spreadPx;
 
-        drawCorner(canvas, ox0, oy0, ix0, iy0, ix0, iy0, outer, cornerGrad, colorShader);
-        drawCorner(canvas, ix1, oy0, ox1, iy0, ix1, iy0, outer, cornerGrad, colorShader);
-        drawCorner(canvas, ox0, iy1, ix0, oy1, ix0, iy1, outer, cornerGrad, colorShader);
-        drawCorner(canvas, ix1, iy1, ox1, oy1, ix1, iy1, outer, cornerGrad, colorShader);
+        // Each corner gradient stays opaque from its center out to the card's rounded edge, so clip
+        // out the card interior to stop lit quarter-circle wedges showing on uncovered corners.
+        final int saved = corner > 0f ? canvas.save() : -1;
+        try {
+            if (saved >= 0) {
+                SCRATCH_GLOW_CUTOUT_PATH.reset();
+                SCRATCH_GLOW_CUTOUT_PATH.addRoundRect(lit, corner, corner, Path.Direction.CW);
+                canvas.clipOutPath(SCRATCH_GLOW_CUTOUT_PATH);
+            }
+            drawCorner(canvas, ox0, oy0, ix0, iy0, ix0, iy0, outer, cornerGrad, colorShader);
+            drawCorner(canvas, ix1, oy0, ox1, iy0, ix1, iy0, outer, cornerGrad, colorShader);
+            drawCorner(canvas, ox0, iy1, ix0, oy1, ix0, iy1, outer, cornerGrad, colorShader);
+            drawCorner(canvas, ix1, iy1, ox1, oy1, ix1, iy1, outer, cornerGrad, colorShader);
+        } finally {
+            if (saved >= 0) {
+                canvas.restoreToCount(saved);
+            }
+        }
 
         drawEdge(canvas, ix0, oy0, ix1, lit.top, 1f, -spreadPx, 0f, lit.top,
                 VERTICAL_EDGE_GRADIENT, colorShader);

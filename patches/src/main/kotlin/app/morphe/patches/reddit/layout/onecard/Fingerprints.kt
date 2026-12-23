@@ -662,6 +662,72 @@ internal object SessionAuthInterceptorFingerprint : Fingerprint(
 
 // endregion
 
+// region Gallery pagination counter and dots.
+
+/**
+ * Inner lambda of feed ImageGallery (Lb9p.invoke on 2026.40.0) that passes the pagination-dot
+ * vertical offset (desiredHeight - measuredHeight) into the indicator lambda.
+ */
+internal object FeedGalleryCarouselFingerprint : Fingerprint(
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
+    filters = listOf(
+        string("_image_gallery_carousel"),
+        fieldAccess(
+            opcode = Opcode.IGET,
+            definingClass = "this",
+            type = "F",
+            location = MatchAfterWithin(6)
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            name = "<init>",
+            parameters = listOf("F"),
+            returnType = "V",
+            location = MatchAfterImmediately()
+        )
+    )
+) {
+    const val INDICATOR_OFFSET_MATCH = 1
+}
+
+/**
+ * CarouselDefaults.paginationCounterVisible coroutine, which shows the native 1/N badge when
+ * pageCount >= 2 and hides it again after a 3-second delay. Verified on 2026.40.0.
+ */
+internal object CarouselCounterAutoHideFingerprint : Fingerprint(
+    definingClass = $$"Lcom/reddit/ui/compose/ds/CarouselDefaults$paginationCounterVisible$1$1;",
+    name = "invokeSuspend",
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.SGET_OBJECT,
+            definingClass = "Ljava/lang/Boolean;",
+            name = "TRUE",
+            type = "Ljava/lang/Boolean;"
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            name = "setValue",
+            parameters = listOf("Ljava/lang/Object;"),
+            returnType = "V",
+            location = MatchAfterImmediately()
+        ),
+        fieldAccess(
+            opcode = Opcode.SGET_OBJECT,
+            definingClass = "Lkotlin/Unit;",
+            type = "Lkotlin/Unit;"
+        )
+    )
+) {
+    const val SET_VISIBLE_MATCH = 1
+    const val RETURN_UNIT_MATCH = 2
+}
+
+// endregion
+
 // region Extension constant getters.
 
 internal object GetPlainActionButtonAppearanceFingerprint : Fingerprint(

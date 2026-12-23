@@ -186,6 +186,7 @@ val oneCardFeedPatch = patch(
         hookFeedPostUnit(measurePolicyType)
         hookTextLineCaps()
         hookVideoResizeMode()
+        hookGalleryIndicators()
         hookActionBar()
         hookSessionAuth()
         hookDockLifecycle()
@@ -733,6 +734,39 @@ private fun hookVideoResizeMode() {
                 move-result-object v$modeRegister
                 check-cast v$modeRegister, $VIDEO_RESIZE_MODE_CLASS
             """
+        )
+    }
+}
+
+/**
+ * Keeps Reddit's native multi-photo gallery indicators visible inside One Card's framed media Box:
+ * clamps the pagination-dot vertical offset so dots are never pushed below the clipped bottom edge,
+ * and skips the 3-second auto-hide timer on the native 1/N counter badge for 2+ photo galleries.
+ */
+private fun hookGalleryIndicators() {
+    FeedGalleryCarouselFingerprint.let {
+        val offsetIndex = it.instructionMatches[FeedGalleryCarouselFingerprint.INDICATOR_OFFSET_MATCH].index
+        val offsetRegister = it.method.getInstruction<TwoRegisterInstruction>(offsetIndex).registerA
+        it.method.addInstructions(
+            offsetIndex + 1,
+            """
+                invoke-static/range { v$offsetRegister .. v$offsetRegister }, $EXTENSION_CLASS->clampGalleryIndicatorOffsetDp(F)F
+                move-result v$offsetRegister
+            """
+        )
+    }
+
+    CarouselCounterAutoHideFingerprint.let {
+        val delayIndex = it.instructionMatches[CarouselCounterAutoHideFingerprint.SET_VISIBLE_MATCH].index + 1
+        val returnUnitIndex = it.instructionMatches[CarouselCounterAutoHideFingerprint.RETURN_UNIT_MATCH].index
+        it.method.addInstructions(
+            delayIndex,
+            """
+                invoke-static { }, $EXTENSION_CLASS->shouldKeepGalleryCounterVisible()Z
+                move-result t0
+                if-nez t0, :return_unit
+            """,
+            ExternalLabel("return_unit", it.method.getInstruction(returnUnitIndex))
         )
     }
 }

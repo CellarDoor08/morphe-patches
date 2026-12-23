@@ -286,4 +286,20 @@ internal object LegacyFeedImageContentScaleFingerprint : Fingerprint(
     const val FILL_WIDTH_SCALE_MATCH = 2
 }
 
+/**
+ * onDraw of Reddit's two Compose async image painters (Glide-backed and coroutine-backed).
+ * Used to locate each class's getIntrinsicSize() method. Use with matchAll().
+ * Verified on 2026.40.0.
+ */
+internal object AsyncPainterOnDrawFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        string(
+            "This image loader and its Composable are both unconstrained in width and height.",
+            StringComparisonType.STARTS_WITH
+        )
+    )
+)
+
 // endregion
