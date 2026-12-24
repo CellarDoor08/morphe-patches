@@ -87,12 +87,12 @@ public final class OneCardBookSpread {
 
     private static final float MIN_CARD_HERO_WIDTH_DP = 260f;
     private static final float MIN_MEDIA_HERO_WIDTH_DP = 140f;
-    private static final float MIN_COMMENT_WIDTH_FLOOR_DP = 280f;
-    private static final float MIN_COMMENT_WIDTH_WIDE_DP = 330f;
-    private static final float MIN_COMMENT_WIDTH_FRACTION = 0.37f;
+    private static final float MIN_COMMENT_WIDTH_FLOOR_DP = 310f;
+    private static final float MIN_COMMENT_WIDTH_WIDE_DP = 410f;
+    private static final float MIN_COMMENT_WIDTH_FRACTION = 0.45f;
     private static final float MEDIA_MIN_LEFT_FRACTION = 0.30f;
-    private static final float MEDIA_MAX_LEFT_FRACTION = 0.58f;
-    private static final float MEDIA_FALLBACK_LEFT_FRACTION = 0.54f;
+    private static final float MEDIA_MAX_LEFT_FRACTION = 0.50f;
+    private static final float MEDIA_FALLBACK_LEFT_FRACTION = 0.50f;
     private static final float CARD_LEFT_FRACTION = 0.52f;
     private static final float COMPACT_CARD_LEFT_FRACTION = 0.42f;
     private static final float PORTRAIT_SIDE_BREATHING_DP = 4f;
@@ -113,8 +113,10 @@ public final class OneCardBookSpread {
     private static final float RIGHT_COMPACT_GAP_DP = 4f;
     private static final float RIGHT_NO_COMMENT_GAP_DP = 14f;
 
-    // Keep wide media stacked if splitting would shrink it below 90% of stacked or leave >45% of
-    // the left column's height as empty black bars above and below a squat landscape frame.
+    // Only portrait media (<= 4:5 / 0.85) uses Book-Spread so the right text column stays wide
+    // (>= 410dp on Z Fold 8) without choppy multi-line breaks; square and landscape media stay
+    // full-width stacked.
+    static final float MAX_MEDIA_SPLIT_ASPECT_RATIO = 0.85f;
     private static final float MIN_MEDIA_SCALE_VS_STACKED = 0.90f;
     private static final float MIN_SPLIT_VERTICAL_FILL = 0.55f;
     private static final float ESTIMATED_STACKED_CHROME_DP = 152f;
@@ -249,8 +251,8 @@ public final class OneCardBookSpread {
 
     /**
      * @return Minimum inner text/comment width (in dp) required for the Book-Spread right pane so
-     *         titles, captions, and comments stay wide and comfortable to read (280dp on 720dp
-     *         zoomed screens, scaling up to 330dp on unfolded foldables).
+     *         titles, captions, and comments stay wide and comfortable to read without choppy line
+     *         wrapping (310dp on 720dp zoomed screens, scaling up to 410dp on unfolded foldables).
      */
     static float getMinCommentWidthDp(float feedWidthDp) {
         return Math.min(MIN_COMMENT_WIDTH_WIDE_DP,
@@ -263,8 +265,8 @@ public final class OneCardBookSpread {
      *   <li>Title-only text cards (no body text or link preview) use {@link #COMPACT_CARD_LEFT_FRACTION}
      *       so the right-pane top comments get wider breathing room.</li>
      *   <li>Text posts with body text and link cards use {@link #CARD_LEFT_FRACTION}.</li>
-     *   <li>Media posts size to the media's natural width at {@code availHeroHeightDp} within
-     *       {@code [MEDIA_MIN_LEFT_FRACTION, MEDIA_MAX_LEFT_FRACTION]}.</li>
+     *   <li>Portrait media posts size to the media's natural width at {@code availHeroHeightDp}
+     *       within {@code [MEDIA_MIN_LEFT_FRACTION, MEDIA_MAX_LEFT_FRACTION]}.</li>
      * </ul>
      * Always enforces the hero and right-pane readable text minimum widths on every eligible screen.
      */
@@ -314,15 +316,16 @@ public final class OneCardBookSpread {
 
     /**
      * Decides whether a media post should use Book-Spread without shrinking the image/video or
-     * trapping a squat wide landscape photo in a vertical half-screen slot. Uses
-     * {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or showing the top or
-     * bottom bar never flips the same post between split and stacked.
+     * cramping the right text column. Only portrait media ({@code <= 0.85}) splits side-by-side;
+     * square and landscape media stay full-width stacked so titles and captions flow cleanly.
+     * Uses {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or showing the top
+     * or bottom bar never flips the same post between split and stacked.
      */
     static boolean shouldSplitMedia(float aspectRatio, float feedWidthDp, float stablePageHeightDp,
                                     float spreadDp, float glowTopGapDp, float glowBottomGapDp,
                                     float columnTopPadDp, float columnBottomPadDp) {
-        if (aspectRatio <= 0f) {
-            // Unknown aspect ratio: stay stacked so we never shrink an unmeasured wide video.
+        if (aspectRatio <= 0f || aspectRatio > MAX_MEDIA_SPLIT_ASPECT_RATIO) {
+            // Keep unknown, square, and landscape media full-width stacked.
             return false;
         }
         final float safeSpread = Math.max(0f, spreadDp);

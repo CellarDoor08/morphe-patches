@@ -63,7 +63,6 @@ import app.morphe.patches.reddit.shared.Constants.COMPATIBILITY_REDDIT
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import app.morphe.util.setExtensionIsPatchIncluded
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -139,8 +138,6 @@ private const val SECTION_WRAPPER_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$SectionWrapper;"
 private const val VOTE_STATE_ACCESS_INTERFACE =
     $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$VoteStateAccess;"
-private const val TEXT_STYLE_ACCESS_INTERFACE =
-    $$"Lapp/morphe/extension/reddit/patches/OneCardFeedPatch$TextStyleAccess;"
 
 private const val ACTION_BUTTON_APPEARANCE_CLASS =
     "Lcom/reddit/ui/compose/ds/ContentActionButtonAppearance;"
@@ -693,127 +690,12 @@ private fun hookFeedPostUnit(measurePolicyType: String) {
     }
 }
 
-/**
- * Exposes fontSize, lineHeight, and copy$default on Compose's TextStyle so One Card can boost
- * post title and caption/body typography on wide unfolded screens without duplicating styling.
- */
-private fun addTextStyleAccess(): String {
-    val copyDefaultRef = PreviewTextSectionMaxLinesFingerprint.method.implementation!!.instructions
-        .firstOrNull { ins ->
-            if (ins.opcode != Opcode.INVOKE_STATIC_RANGE) return@firstOrNull false
-            val ref = ins.getReference<MethodReference>() ?: return@firstOrNull false
-            ref.parameterTypes.size == 15 && ref.parameterTypes[0].toString() == ref.returnType
-        }
-        ?.getReference<MethodReference>()
-        ?: throw PatchException("Failed to locate Compose TextStyle copy\$default method")
-
-    val textStyleType = copyDefaultRef.definingClass
-    val textStyleClass = mutableClassDefBy(textStyleType)
-    val copyDefaultMethod = textStyleClass.methods.firstOrNull { method ->
-        method.name == copyDefaultRef.name &&
-            method.parameterTypes.size == copyDefaultRef.parameterTypes.size &&
-            method.returnType == copyDefaultRef.returnType
-    } ?: throw PatchException("Failed to locate $copyDefaultRef in $textStyleType")
-
-    val copyInstructions = copyDefaultMethod.implementation!!.instructions.toList()
-    fun findTextUnitFieldPair(maskBit: Int, label: String): Pair<FieldReference, FieldReference> {
-        val bitIndex = copyInstructions.indexOfFirst {
-            it is NarrowLiteralInstruction && it.narrowLiteral == maskBit
-        }
-        if (bitIndex < 0) {
-            throw PatchException("Failed to locate $label mask bit ($maskBit) in $copyDefaultRef")
-        }
-        val window = copyInstructions.subList(bitIndex + 1, minOf(copyInstructions.size, bitIndex + 10))
-        val containerField = window.firstOrNull {
-            it.opcode == Opcode.IGET_OBJECT &&
-                it.getReference<FieldReference>()?.definingClass == textStyleType
-        }?.getReference<FieldReference>()
-            ?: throw PatchException("Failed to locate $label container field in $copyDefaultRef")
-        val valueField = window.firstOrNull {
-            it.opcode == Opcode.IGET_WIDE &&
-                it.getReference<FieldReference>()?.definingClass == containerField.type
-        }?.getReference<FieldReference>()
-            ?: throw PatchException("Failed to locate $label value field in ${containerField.type}")
-        return containerField to valueField
-    }
-
-    val (spanStyleField, fontSizeField) = findTextUnitFieldPair(2, "fontSize")
-    val (paragraphStyleField, lineHeightField) = findTextUnitFieldPair(0x20000, "lineHeight")
-
-    textStyleClass.apply {
-        addPatchInterface(
-            TEXT_STYLE_ACCESS_INTERFACE,
-            "patch_getFontSize",
-            """
-                iget-object v0, p0, $spanStyleField
-                iget-wide v0, v0, $fontSizeField
-                return-wide v0
-            """
-        )
-        addPatchInterface(
-            TEXT_STYLE_ACCESS_INTERFACE,
-            "patch_getLineHeight",
-            """
-                iget-object v0, p0, $paragraphStyleField
-                iget-wide v0, v0, $lineHeightField
-                return-wide v0
-            """
-        )
-        addPatchInterface(
-            TEXT_STYLE_ACCESS_INTERFACE,
-            "patch_withTextSize",
-            """
-                move-object/from16 v0, p0
-                const-wide/16 v1, 0x0
-                move-wide/from16 v3, p1
-                const/4 v5, 0x0
-                const/4 v6, 0x0
-                const-wide/16 v7, 0x0
-                const/4 v9, 0x0
-                const/4 v10, 0x0
-                const/4 v11, 0x0
-                const/4 v12, 0x0
-                move-wide/from16 v13, p3
-                const/4 v15, 0x0
-                const/16 v16, 0x0
-                const/16 v17, 0x0
-                move/from16 v18, p5
-                invoke-static/range { v0 .. v18 }, $copyDefaultRef
-                move-result-object v0
-                return-object v0
-            """
-        )
-    }
-
-    return textStyleType
-}
-
 private fun hookTextLineCaps() {
-    val textStyleType = addTextStyleAccess()
-
-    fun MutableMethod.hookTextSection(
-        field: FieldReference,
-        capMethodName: String,
-        scaleMethodName: String,
-    ) {
-        val instructions = implementation!!.instructions.toList()
+    fun MutableMethod.capLinesAfterFieldRead(field: FieldReference, capMethodName: String) {
         val readIndex = indexOfFirstInstructionOrThrow {
             opcode == Opcode.IGET && getReference<FieldReference>() == field
         }
         val linesRegister = getInstruction<TwoRegisterInstruction>(readIndex).registerA
-
-        // Locate the resolved TextStyle immediately preceding the maxLines read so scaling runs
-        // on the final themed/scaled TextStyle without adding extra local registers.
-        val styleMoveIndex = (readIndex - 1 downTo 1).firstOrNull { index ->
-            val move = instructions[index]
-            val invoke = instructions[index - 1]
-            move.opcode == Opcode.MOVE_RESULT_OBJECT &&
-                (invoke.opcode == Opcode.INVOKE_STATIC || invoke.opcode == Opcode.INVOKE_STATIC_RANGE) &&
-                invoke.getReference<MethodReference>()?.returnType == textStyleType
-        } ?: throw PatchException("Failed to locate resolved $textStyleType in $this")
-        val styleRegister = getInstruction<OneRegisterInstruction>(styleMoveIndex).registerA
-
-        // Insert the later hook first so styleMoveIndex does not shift.
         addInstructions(
             readIndex + 1,
             """
@@ -822,26 +704,15 @@ private fun hookTextLineCaps() {
                 move-result v$linesRegister
             """
         )
-        addInstructions(
-            styleMoveIndex + 1,
-            """
-                invoke-static/range { p0 .. p1 }, $EXTENSION_CLASS->selectTextSection(Ljava/lang/Object;Ljava/lang/Object;)V
-                invoke-static/range { v$styleRegister .. v$styleRegister }, $EXTENSION_CLASS->$scaleMethodName(Ljava/lang/Object;)Ljava/lang/Object;
-                move-result-object v$styleRegister
-                check-cast v$styleRegister, $textStyleType
-            """
-        )
     }
 
-    FeedPostTitleSectionContentFingerprint.method.hookTextSection(
+    FeedPostTitleSectionContentFingerprint.method.capLinesAfterFieldRead(
         PostTitleElementToStringFingerprint.instructionMatches[2].fieldReference,
-        "capSelectedTitleMaxLines",
-        "scaleSelectedTitleStyle"
+        "capSelectedTitleMaxLines"
     )
-    PreviewTextSectionMaxLinesFingerprint.method.hookTextSection(
+    PreviewTextSectionMaxLinesFingerprint.method.capLinesAfterFieldRead(
         PreviewTextElementToStringFingerprint.instructionMatches[2].fieldReference,
-        "capSelectedPreviewMaxLines",
-        "scaleSelectedPreviewStyle"
+        "capSelectedPreviewMaxLines"
     )
 }
 
