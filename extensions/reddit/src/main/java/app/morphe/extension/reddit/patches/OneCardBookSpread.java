@@ -87,11 +87,13 @@ public final class OneCardBookSpread {
 
     private static final float MIN_CARD_HERO_WIDTH_DP = 260f;
     private static final float MIN_MEDIA_HERO_WIDTH_DP = 140f;
-    private static final float MIN_COMMENT_WIDTH_DP = 240f;
+    private static final float MIN_COMMENT_WIDTH_FLOOR_DP = 280f;
+    private static final float MIN_COMMENT_WIDTH_WIDE_DP = 330f;
+    private static final float MIN_COMMENT_WIDTH_FRACTION = 0.37f;
     private static final float MEDIA_MIN_LEFT_FRACTION = 0.30f;
-    private static final float MEDIA_MAX_LEFT_FRACTION = 0.67f;
-    private static final float MEDIA_FALLBACK_LEFT_FRACTION = 0.58f;
-    private static final float CARD_LEFT_FRACTION = 0.54f;
+    private static final float MEDIA_MAX_LEFT_FRACTION = 0.58f;
+    private static final float MEDIA_FALLBACK_LEFT_FRACTION = 0.54f;
+    private static final float CARD_LEFT_FRACTION = 0.52f;
     private static final float COMPACT_CARD_LEFT_FRACTION = 0.42f;
     private static final float PORTRAIT_SIDE_BREATHING_DP = 4f;
 
@@ -111,8 +113,10 @@ public final class OneCardBookSpread {
     private static final float RIGHT_COMPACT_GAP_DP = 4f;
     private static final float RIGHT_NO_COMMENT_GAP_DP = 14f;
 
-    // Keep wide media stacked if splitting would shrink its linear size below 88% of stacked.
-    private static final float MIN_MEDIA_SCALE_VS_STACKED = 0.88f;
+    // Keep wide media stacked if splitting would shrink it below 90% of stacked or leave >45% of
+    // the left column's height as empty black bars above and below a squat landscape frame.
+    private static final float MIN_MEDIA_SCALE_VS_STACKED = 0.90f;
+    private static final float MIN_SPLIT_VERTICAL_FILL = 0.55f;
     private static final float ESTIMATED_STACKED_CHROME_DP = 152f;
     private static final float MEASURE_WIDTH_TOLERANCE_DP = 2f;
     private static final float MEASURE_HEIGHT_PAD_ALLOWANCE_DP = 24f;
@@ -244,6 +248,16 @@ public final class OneCardBookSpread {
     }
 
     /**
+     * @return Minimum inner text/comment width (in dp) required for the Book-Spread right pane so
+     *         titles, captions, and comments stay wide and comfortable to read (280dp on 720dp
+     *         zoomed screens, scaling up to 330dp on unfolded foldables).
+     */
+    static float getMinCommentWidthDp(float feedWidthDp) {
+        return Math.min(MIN_COMMENT_WIDTH_WIDE_DP,
+                Math.max(MIN_COMMENT_WIDTH_FLOOR_DP, feedWidthDp * MIN_COMMENT_WIDTH_FRACTION));
+    }
+
+    /**
      * Picks the left-pane width fraction fitted to the post's content:
      * <ul>
      *   <li>Title-only text cards (no body text or link preview) use {@link #COMPACT_CARD_LEFT_FRACTION}
@@ -252,7 +266,7 @@ public final class OneCardBookSpread {
      *   <li>Media posts size to the media's natural width at {@code availHeroHeightDp} within
      *       {@code [MEDIA_MIN_LEFT_FRACTION, MEDIA_MAX_LEFT_FRACTION]}.</li>
      * </ul>
-     * Always enforces the hero and right-pane comment minimum widths on every eligible screen.
+     * Always enforces the hero and right-pane readable text minimum widths on every eligible screen.
      */
     static float getLeftFraction(boolean isCardHero, boolean isCompactCardHero,
                                  float mediaAspectRatio, float feedWidthDp,
@@ -278,8 +292,9 @@ public final class OneCardBookSpread {
         final float minForHero = (minHeroDp + sideMargin + rightClearance
                 + MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
         final float rightChromeDp = SPINE_RIGHT_GAP_DP + RIGHT_OUTER_INSET_DP + sideMargin * 2f;
+        final float minCommentDp = getMinCommentWidthDp(feedWidthDp);
         final float maxForComments = (feedWidthDp - rightChromeDp
-                - MIN_COMMENT_WIDTH_DP - MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
+                - minCommentDp - MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
         if (minForHero >= maxForComments) {
             return maxForComments;
         }
@@ -298,9 +313,10 @@ public final class OneCardBookSpread {
     }
 
     /**
-     * Decides whether a media post should use Book-Spread without noticeably shrinking the image
-     * or video. Uses {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or
-     * showing the top or bottom bar never flips the same post between split and stacked.
+     * Decides whether a media post should use Book-Spread without shrinking the image/video or
+     * trapping a squat wide landscape photo in a vertical half-screen slot. Uses
+     * {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or showing the top or
+     * bottom bar never flips the same post between split and stacked.
      */
     static boolean shouldSplitMedia(float aspectRatio, float feedWidthDp, float stablePageHeightDp,
                                     float spreadDp, float glowTopGapDp, float glowBottomGapDp,
@@ -328,7 +344,9 @@ public final class OneCardBookSpread {
 
         final float stackedFitW = Math.min(stackedAvailW, stackedAvailH * aspectRatio);
         final float splitFitW = Math.min(splitHeroW, splitAvailH * aspectRatio);
-        return splitFitW >= stackedFitW * MIN_MEDIA_SCALE_VS_STACKED;
+        final float splitVerticalFill = (splitFitW / aspectRatio) / splitAvailH;
+        return splitFitW >= stackedFitW * MIN_MEDIA_SCALE_VS_STACKED
+                && splitVerticalFill >= MIN_SPLIT_VERTICAL_FILL;
     }
 
     /**
@@ -345,13 +363,15 @@ public final class OneCardBookSpread {
         if (density <= 0f || totalWidthPx <= 0 || totalHeightPx <= 0) {
             return null;
         }
-        if (totalWidthPx / density < MIN_WIDTH_DP - MEASURE_WIDTH_TOLERANCE_DP
+        final float totalWidthDp = totalWidthPx / density;
+        if (totalWidthDp < MIN_WIDTH_DP - MEASURE_WIDTH_TOLERANCE_DP
                 || totalHeightPx / density < MIN_PAGE_HEIGHT_DP - MEASURE_HEIGHT_PAD_ALLOWANCE_DP) {
             return null;
         }
 
         final float sideMarginDp = OneCardFeedPatch.SIDE_MARGIN_DP;
         final float minHeroWidthDp = isCardHero ? MIN_CARD_HERO_WIDTH_DP : MIN_MEDIA_HERO_WIDTH_DP;
+        final float minCommentWidthDp = getMinCommentWidthDp(totalWidthDp);
         final int sideMarginPx = Math.round(sideMarginDp * density);
         final int spineX = Math.round(totalWidthPx * leftFraction);
 
@@ -372,7 +392,7 @@ public final class OneCardBookSpread {
         final int commentRight = rightEndX - sideMarginPx;
 
         if (heroWidthPx < minHeroWidthDp * density
-                || (commentRight - commentLeft) < MIN_COMMENT_WIDTH_DP * density) {
+                || (commentRight - commentLeft) < minCommentWidthDp * density) {
             return null;
         }
         return new SplitGeometry(leftStartX, leftMeasureWidth, spineX,

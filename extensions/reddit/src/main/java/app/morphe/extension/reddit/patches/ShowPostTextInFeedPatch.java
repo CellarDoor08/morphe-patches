@@ -358,9 +358,10 @@ public final class ShowPostTextInFeedPatch {
         // Changed before the post reads its sections, so the feed shows the text.
         int maxLines = SeekBarPreference.clampToRange(Settings.POST_TEXT_IN_FEED_MAX_LINES);
         if (OneCardFeedPatch.isEnabled()) {
+            // OneCardFeedPatch.capSelectedPreviewMaxLines enforces the per-orientation line limit.
             maxLines = Settings.SHOW_POST_TEXT_IN_FEED.get()
-                    ? Math.min(maxLines, OneCardFeedPatch.CAPTION_MAX_LINES)
-                    : OneCardFeedPatch.CAPTION_MAX_LINES;
+                    ? Math.max(maxLines, OneCardFeedPatch.MAX_CAPTION_LINES)
+                    : OneCardFeedPatch.MAX_CAPTION_LINES;
         }
         final boolean added = post.patch_addPostText(plainText, maxLines);
         if (added) {
