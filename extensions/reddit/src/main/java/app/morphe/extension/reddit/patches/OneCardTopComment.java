@@ -122,12 +122,6 @@ public final class OneCardTopComment {
     private static final float MAX_GAP_BETWEEN_DP = 24f;
     private static final float TWO_CARD_EXTRA_BREATHING_DP = 12f;
     private static final float PLAN_ROUNDING_CUSHION_DP = 2f;
-    private static final float LARGE_FEED_WIDTH_DP = 560f;
-    private static final float SCALE_CARD_WIDTH_MIN_DP = 320f;
-    private static final float SCALE_CARD_WIDTH_MAX_DP = 500f;
-    private static final float LARGE_SCREEN_MIN_SCALE = 1.18f;
-    private static final float LARGE_SCREEN_MAX_SCALE = 1.26f;
-    private static final float MAX_EFFECTIVE_TEXT_SCALE = 1.45f;
     private static final float CORNER_DP = OneCardFeedPatch.HERO_CORNER_DP;
     private static final float MIN_CARD_WIDTH_DP = 140f;
     private static final float PAD_HORIZONTAL_DP = 16f;
@@ -715,69 +709,27 @@ public final class OneCardTopComment {
     // region Measuring & drawing.
 
     /**
-     * Pure comment-card scaling math (kept free of Android Paint/Handler static initialization so
-     * it can be verified directly in JVM tests).
-     */
-    static final class CommentMetrics {
-        private CommentMetrics() {
-        }
-
-        static float computeCardScale(float feedWidthDp, float cardWidthDp) {
-            if (feedWidthDp < LARGE_FEED_WIDTH_DP) {
-                return 1f;
-            }
-            final float span = SCALE_CARD_WIDTH_MAX_DP - SCALE_CARD_WIDTH_MIN_DP;
-            final float t = Math.max(0f, Math.min(1f, (cardWidthDp - SCALE_CARD_WIDTH_MIN_DP) / span));
-            return LARGE_SCREEN_MIN_SCALE + (LARGE_SCREEN_MAX_SCALE - LARGE_SCREEN_MIN_SCALE) * t;
-        }
-
-        static float getMinCardHeightDp(float feedWidthDp, float cardWidthDp) {
-            final float scale = computeCardScale(feedWidthDp, cardWidthDp);
-            return MIN_CARD_HEIGHT_DP * (1f + (scale - 1f) * 0.5f);
-        }
-
-        static float computeEffectiveTextScale(float clampedFontScale, float cardScale) {
-            return Math.min(MAX_EFFECTIVE_TEXT_SCALE, clampedFontScale * cardScale);
-        }
-    }
-
-    /**
-     * Scales comment card typography and padding smoothly on wide unfolded screens (such as a Z
-     * Fold) while leaving folded cover screens and narrow panes at {@code 1.0f}.
-     */
-    static float computeCardScale(float feedWidthDp, float cardWidthDp) {
-        return CommentMetrics.computeCardScale(feedWidthDp, cardWidthDp);
-    }
-
-    static float getMinCardHeightDp(float feedWidthDp, float cardWidthDp) {
-        return CommentMetrics.getMinCardHeightDp(feedWidthDp, cardWidthDp);
-    }
-
-    /**
      * Estimates the vertical space (in dp, including {@code extraGapDp}) needed for 1 or 2
      * spacious top-comment cards so {@link OneCardFeedPatch.BalancedArrangement} can center the
      * post and its visible comments together.
      */
-    static CommentPlan estimatePlanDp(List<TopComment> comments, float feedWidthDp,
-                                      float cardWidthDp, float extraGapDp, float density) {
+    static CommentPlan estimatePlanDp(List<TopComment> comments, float cardWidthDp,
+                                      float extraGapDp, float density) {
         if (comments.isEmpty() || density <= 0f || cardWidthDp < MIN_CARD_WIDTH_DP) {
             return CommentPlan.NONE;
         }
-        final float cardScale = computeCardScale(feedWidthDp, cardWidthDp);
-        configureTextSizes(density, cardScale);
-        final float padHDp = PAD_HORIZONTAL_DP * cardScale;
-        final int innerWidthPx = Math.round((cardWidthDp - padHDp * 2f) * density);
+        configureTextSizes(density);
+        final int innerWidthPx = Math.round((cardWidthDp - PAD_HORIZONTAL_DP * 2f) * density);
         if (innerWidthPx <= 0) {
             return CommentPlan.NONE;
         }
 
-        final float chromePx = getCardChromeHeightPx(density, cardScale);
-        final float minCardDp = getMinCardHeightDp(feedWidthDp, cardWidthDp);
+        final float chromePx = getCardChromeHeightPx(density);
         final StaticLayout singleLayout =
                 buildBodyLayout(comments.get(0).body, innerWidthPx, MAX_BODY_LINES_SINGLE);
-        final float h1SingleDp = Math.max(minCardDp, (chromePx + singleLayout.getHeight()) / density);
+        final float h1SingleDp = Math.max(MIN_CARD_HEIGHT_DP, (chromePx + singleLayout.getHeight()) / density);
         final int oneCardDp = (int) Math.ceil(h1SingleDp + extraGapDp + PLAN_ROUNDING_CUSHION_DP);
-        final int minOneCardDp = (int) Math.ceil(minCardDp + extraGapDp + PLAN_ROUNDING_CUSHION_DP);
+        final int minOneCardDp = (int) Math.ceil(MIN_CARD_HEIGHT_DP + extraGapDp + PLAN_ROUNDING_CUSHION_DP);
 
         if (comments.size() < 2) {
             return new CommentPlan(oneCardDp, minOneCardDp, 0, 0);
@@ -807,27 +759,20 @@ public final class OneCardTopComment {
      * this falls back to a single card (or none if even one line cannot fit cleanly).
      */
     static void drawCards(Canvas canvas, float left, float availTop, float right, float availBottom,
-                          float feedWidthPx, List<TopComment> comments,
-                          int accentRgb, boolean isDark, float density) {
+                          List<TopComment> comments, int accentRgb, boolean isDark, float density) {
         final float width = right - left;
         final float availHeight = availBottom - availTop;
         if (comments.isEmpty()
                 || density <= 0f
-                || width < MIN_CARD_WIDTH_DP * density) {
+                || width < MIN_CARD_WIDTH_DP * density
+                || availHeight < MIN_CARD_HEIGHT_DP * density) {
             return;
         }
 
-        final float feedWidthDp = feedWidthPx / density;
-        final float cardWidthDp = width / density;
-        final float cardScale = computeCardScale(feedWidthDp, cardWidthDp);
-        if (availHeight < getMinCardHeightDp(feedWidthDp, cardWidthDp) * density) {
-            return;
-        }
-
-        configureTextSizes(density, cardScale);
-        final float padHPx = PAD_HORIZONTAL_DP * cardScale * density;
+        configureTextSizes(density);
+        final float padHPx = PAD_HORIZONTAL_DP * density;
         final int innerWidthPx = Math.round(width - padHPx * 2f);
-        final float chromePx = getCardChromeHeightPx(density, cardScale);
+        final float chromePx = getCardChromeHeightPx(density);
         final float maxBodyHeight = availHeight - chromePx;
         if (innerWidthPx <= 0 || maxBodyHeight <= 0f) {
             return;
@@ -835,7 +780,7 @@ public final class OneCardTopComment {
 
         if (comments.size() >= 2 && tryDrawPair(canvas, left, availTop, right, availHeight,
                 innerWidthPx, chromePx, comments.get(0), comments.get(1),
-                accentRgb, isDark, density, cardScale)) {
+                accentRgb, isDark, density)) {
             return;
         }
 
@@ -853,13 +798,13 @@ public final class OneCardTopComment {
         final float settle = Math.min(MAX_TOP_SETTLE_DP * density, (availHeight - cardHeight) * 0.5f);
         final float top = availTop + Math.max(0f, settle);
         drawSingleCard(canvas, left, top, right, cardHeight, first, bodyLayout,
-                true, accentRgb, isDark, density, cardScale);
+                true, accentRgb, isDark, density);
     }
 
     private static boolean tryDrawPair(Canvas canvas, float left, float availTop, float right,
                                        float availHeight, int innerWidthPx, float chromePx,
                                        TopComment first, TopComment second,
-                                       int accentRgb, boolean isDark, float density, float cardScale) {
+                                       int accentRgb, boolean isDark, float density) {
         int lines1 = MIN_BODY_LINES_PAIR;
         int lines2 = MIN_BODY_LINES_PAIR;
         StaticLayout layout1 = buildBodyLayout(first.body, innerWidthPx, lines1);
@@ -901,9 +846,9 @@ public final class OneCardTopComment {
         final float top2 = top1 + h1 + between;
 
         drawSingleCard(canvas, left, top1, right, h1, first, layout1,
-                true, accentRgb, isDark, density, cardScale);
+                true, accentRgb, isDark, density);
         drawSingleCard(canvas, left, top2, right, h2, second, layout2,
-                false, accentRgb, isDark, density, cardScale);
+                false, accentRgb, isDark, density);
         return true;
     }
 
@@ -925,18 +870,18 @@ public final class OneCardTopComment {
     private static void drawSingleCard(Canvas canvas, float left, float top, float right,
                                        float cardHeight, TopComment comment, StaticLayout bodyLayout,
                                        boolean isPrimary, int accentRgb, boolean isDark,
-                                       float density, float cardScale) {
+                                       float density) {
         final float width = right - left;
-        final float padH = PAD_HORIZONTAL_DP * cardScale * density;
-        final float padV = PAD_VERTICAL_DP * cardScale * density;
-        final float headerGap = HEADER_GAP_DP * cardScale * density;
+        final float padH = PAD_HORIZONTAL_DP * density;
+        final float padV = PAD_VERTICAL_DP * density;
+        final float headerGap = HEADER_GAP_DP * density;
         final float headerHeight = getHeaderHeightPx();
 
         CARD_RECT.set(left, top, right, top + cardHeight);
         final float cornerPx = Math.min(CORNER_DP * density, Math.min(width, cardHeight) * 0.5f);
         drawCardSurface(canvas, CARD_RECT, cornerPx, isPrimary, accentRgb, isDark, density);
         drawHeader(canvas, left + padH, top + padV, right - padH, headerHeight,
-                comment, isPrimary, accentRgb, isDark, density, cardScale);
+                comment, isPrimary, accentRgb, isDark, density);
 
         BODY_PAINT.setColor(isDark ? 0xE6FFFFFF : 0xE614161A);
         final int saved = canvas.save();
@@ -948,8 +893,8 @@ public final class OneCardTopComment {
         }
     }
 
-    private static float getCardChromeHeightPx(float density, float cardScale) {
-        return (PAD_VERTICAL_DP * 2f + HEADER_GAP_DP) * cardScale * density + getHeaderHeightPx();
+    private static float getCardChromeHeightPx(float density) {
+        return (PAD_VERTICAL_DP * 2f + HEADER_GAP_DP) * density + getHeaderHeightPx();
     }
 
     @Nullable
@@ -1010,10 +955,10 @@ public final class OneCardTopComment {
 
     private static void drawHeader(Canvas canvas, float left, float top, float right, float height,
                                    TopComment comment, boolean showTopLabel,
-                                   int accentRgb, boolean isDark, float density, float cardScale) {
+                                   int accentRgb, boolean isDark, float density) {
         final float centerY = top + height * 0.5f;
         final float barW = ACCENT_BAR_WIDTH_DP * density;
-        final float barH = ACCENT_BAR_HEIGHT_DP * cardScale * density;
+        final float barH = ACCENT_BAR_HEIGHT_DP * density;
         ACCENT_RECT.set(left, centerY - barH * 0.5f, left + barW, centerY + barH * 0.5f);
         final int accentAlpha = showTopLabel ? 0xCC : 0x88;
         ACCENT_PAINT.setColor((accentAlpha << 24) | (accentRgb & 0x00FFFFFF));
@@ -1029,7 +974,7 @@ public final class OneCardTopComment {
             rightLimit = right - scoreWidth - SCORE_GAP_DP * density;
         }
 
-        float x = left + barW + ACCENT_BAR_GAP_DP * cardScale * density;
+        float x = left + barW + ACCENT_BAR_GAP_DP * density;
         boolean drewLabel = false;
         if (showTopLabel) {
             String label = str("morphe_one_card_top_comment").toUpperCase(Locale.getDefault());
@@ -1053,9 +998,8 @@ public final class OneCardTopComment {
         }
     }
 
-    private static void configureTextSizes(float density, float cardScale) {
-        final float effectiveScale = CommentMetrics.computeEffectiveTextScale(getClampedFontScale(), cardScale);
-        final float scaled = density * effectiveScale;
+    private static void configureTextSizes(float density) {
+        final float scaled = density * getClampedFontScale();
         LABEL_PAINT.setTextSize(LABEL_TEXT_SP * scaled);
         AUTHOR_PAINT.setTextSize(AUTHOR_TEXT_SP * scaled);
         SCORE_PAINT.setTextSize(SCORE_TEXT_SP * scaled);

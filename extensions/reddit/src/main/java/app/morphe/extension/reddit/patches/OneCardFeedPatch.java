@@ -203,18 +203,6 @@ public final class OneCardFeedPatch {
         Object patch_getOnVoteClick();
     }
 
-    /**
-     * Added to Compose's TextStyle so One Card can boost post title and body/caption typography
-     * cleanly on unfolded tablet-sized screens without touching folded cover screens.
-     */
-    public interface TextStyleAccess {
-        long patch_getFontSize();
-
-        long patch_getLineHeight();
-
-        Object patch_withTextSize(long fontSize, long lineHeight, int mask);
-    }
-
     // endregion
 
     // region Layout constants (matching the Minimal preset).
@@ -226,12 +214,6 @@ public final class OneCardFeedPatch {
     static final float COMPACT_WINDOW_HEIGHT_DP = 480f;
     static final int CAPTION_MAX_LINES = 2;
     static final int MAX_CAPTION_LINES = 6;
-    private static final float LARGE_FEED_WIDTH_DP = 560f;
-    private static final float UNFOLDED_TEXT_SCALE = 1.16f;
-    private static final float MAX_EFFECTIVE_FONT_SCALE = 1.45f;
-    private static final long TEXT_UNIT_TYPE_MASK = 0xFF00000000L;
-    private static final int TEXT_STYLE_MASK_FONT_ONLY = 0xFFFFFD;
-    private static final int TEXT_STYLE_MASK_FONT_AND_LINE_HEIGHT = 0xFDFFFD;
     private static final float TALL_CAPTION_PAGE_HEIGHT_DP = 520f;
     private static final float TALL_STACKED_CAPTION_PAGE_HEIGHT_DP = 540f;
     private static final float TALL_TEXT_PAGE_HEIGHT_DP = 560f;
@@ -1374,17 +1356,16 @@ public final class OneCardFeedPatch {
     }
 
     /**
-     * Evaluates whether a post should use Book-Spread split. Media sizing is checked strictly
-     * against {@code metrics.stablePageHeightDp} (collapsible bars hidden) so showing or hiding
-     * the top or bottom bar never flips a post between split and stacked.
+     * Evaluates whether a post should use Book-Spread split. Text posts, title-only posts, and
+     * web-link cards stay full-width stacked so headlines, URLs, and paragraphs never break into
+     * choppy narrow lines. Portrait media sizing is checked strictly against
+     * {@code metrics.stablePageHeightDp} (collapsible bars hidden) so showing or hiding the top or
+     * bottom bar never flips a post between split and stacked.
      */
     static boolean shouldUseBookSpread(PostLayoutInfo info, PageMetrics metrics,
                                        float configuredSpreadDp, boolean bookSpreadEnabled) {
-        if (!bookSpreadEnabled || !metrics.bookSpreadWindow || !info.canBookSpread) {
+        if (!bookSpreadEnabled || !metrics.bookSpreadWindow || !info.canBookSpread || info.isCardHero) {
             return false;
-        }
-        if (info.isCardHero) {
-            return true;
         }
         final float stableH = metrics.stablePageHeightDp;
         final boolean stableCompact = stableH < COMPACT_PAGE_HEIGHT_DP;
@@ -1448,7 +1429,7 @@ public final class OneCardFeedPatch {
                 + getGlowTopGapDp(metrics) + getGlowBottomGapDp(metrics)
                 + COLUMN_TOP_PAD_DP + COLUMN_BOTTOM_PAD_DP
                 + MIN_STACKED_MEDIA_CHROME_DP;
-        final float needed = OneCardTopComment.getMinCardHeightDp(metrics.feedWidthDp, availW)
+        final float needed = OneCardTopComment.MIN_CARD_HEIGHT_DP
                 + OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP
                 - COMMENT_FETCH_BUFFER_DP;
         return metrics.pageHeightDp - photoH - minOther >= needed;
@@ -1470,8 +1451,7 @@ public final class OneCardFeedPatch {
         if (comments.isEmpty()) {
             return OneCardTopComment.CommentPlan.NONE;
         }
-        return OneCardTopComment.estimatePlanDp(
-                comments, metrics.feedWidthDp, cardWidthDp, extraGapDp, density);
+        return OneCardTopComment.estimatePlanDp(comments, cardWidthDp, extraGapDp, density);
     }
 
     private static float getCommentExtraGapDp(PostLayoutInfo info) {
@@ -2192,66 +2172,6 @@ public final class OneCardFeedPatch {
         }
     }
 
-    /**
-     * Injection point. Gently boosts post title typography on wide unfolded screens so text stays
-     * easy to read alongside large media, leaving folded cover screens untouched.
-     */
-    public static Object scaleSelectedTitleStyle(Object style) {
-        return scaleSelectedTextStyle(style);
-    }
-
-    /**
-     * Injection point. Gently boosts post caption and body preview typography on wide unfolded
-     * screens while leaving folded cover screens untouched.
-     */
-    public static Object scaleSelectedPreviewStyle(Object style) {
-        return scaleSelectedTextStyle(style);
-    }
-
-    private static Object scaleSelectedTextStyle(Object style) {
-        if (!isEnabled()) {
-            return style;
-        }
-        Object context = selectedTextContext;
-        selectedTextSection = null;
-        selectedTextContext = null;
-        try {
-            if (!isOneCardContext(context) || !(style instanceof TextStyleAccess textStyle)) {
-                return style;
-            }
-            readLayoutTick();
-            PageMetrics metrics = getPageMetrics();
-            final float sysFontScale = Resources.getSystem().getConfiguration().fontScale;
-            final float scale = computeUnfoldedTextScale(metrics.feedWidthDp, metrics.compact, sysFontScale);
-            if (scale <= 1.001f) {
-                return style;
-            }
-            final long oldFontSize = textStyle.patch_getFontSize();
-            final long newFontSize = scalePackedTextUnit(oldFontSize, scale);
-            if (newFontSize == oldFontSize) {
-                return style;
-            }
-            final long oldLineHeight = textStyle.patch_getLineHeight();
-            final long newLineHeight = scalePackedTextUnit(oldLineHeight, scale);
-            final int mask = newLineHeight != oldLineHeight
-                    ? TEXT_STYLE_MASK_FONT_AND_LINE_HEIGHT
-                    : TEXT_STYLE_MASK_FONT_ONLY;
-            Object updated = textStyle.patch_withTextSize(newFontSize, newLineHeight, mask);
-            return updated != null ? updated : style;
-        } catch (Exception ex) {
-            Logger.printException(() -> "OneCardFeedPatch scaleSelectedTextStyle failure", ex);
-            return style;
-        }
-    }
-
-    static float computeUnfoldedTextScale(float feedWidthDp, boolean compact, float systemFontScale) {
-        return TextMetrics.computeUnfoldedTextScale(feedWidthDp, compact, systemFontScale);
-    }
-
-    static long scalePackedTextUnit(long packed, float scale) {
-        return TextMetrics.scalePackedTextUnit(packed, scale);
-    }
-
     static int computeTitleMaxLines(boolean hasVisual, boolean isSplit, PageMetrics metrics) {
         return TextMetrics.computeTitleMaxLines(hasVisual, isSplit, metrics.compact, metrics.tight);
     }
@@ -2262,32 +2182,11 @@ public final class OneCardFeedPatch {
     }
 
     /**
-     * Pure typography scaling and line-cap math (kept free of Android static dependencies so it
-     * can be verified directly across hundreds of device/post profiles).
+     * Pure line-cap math (kept free of Android static dependencies so it can be verified directly
+     * across hundreds of device/post profiles).
      */
     static final class TextMetrics {
         private TextMetrics() {
-        }
-
-        static float computeUnfoldedTextScale(float feedWidthDp, boolean compact, float systemFontScale) {
-            if (feedWidthDp < LARGE_FEED_WIDTH_DP || compact) {
-                return 1f;
-            }
-            final float safeSys = systemFontScale > 0f ? systemFontScale : 1f;
-            final float maxAllowed = Math.max(1f, MAX_EFFECTIVE_FONT_SCALE / safeSys);
-            return Math.min(UNFOLDED_TEXT_SCALE, maxAllowed);
-        }
-
-        static long scalePackedTextUnit(long packed, float scale) {
-            final long type = packed & TEXT_UNIT_TYPE_MASK;
-            if (type == 0L || scale <= 0f || Float.isNaN(scale) || Float.isInfinite(scale)) {
-                return packed;
-            }
-            final float value = Float.intBitsToFloat((int) packed);
-            if (Float.isNaN(value) || Float.isInfinite(value) || value <= 0f) {
-                return packed;
-            }
-            return type | (Float.floatToRawIntBits(value * scale) & 0xFFFFFFFFL);
         }
 
         static int computeTitleMaxLines(boolean hasVisual, boolean isSplit,
