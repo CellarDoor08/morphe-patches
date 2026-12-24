@@ -88,11 +88,12 @@ public final class OneCardBookSpread {
     private static final float MIN_CARD_HERO_WIDTH_DP = 260f;
     private static final float MIN_MEDIA_HERO_WIDTH_DP = 140f;
     private static final float MIN_COMMENT_WIDTH_DP = 240f;
-    private static final float MEDIA_MIN_LEFT_FRACTION = 0.34f;
-    private static final float MEDIA_MAX_LEFT_FRACTION = 0.65f;
+    private static final float MEDIA_MIN_LEFT_FRACTION = 0.30f;
+    private static final float MEDIA_MAX_LEFT_FRACTION = 0.67f;
     private static final float MEDIA_FALLBACK_LEFT_FRACTION = 0.58f;
-    private static final float CARD_LEFT_FRACTION = 0.52f;
-    private static final float PORTRAIT_SIDE_BREATHING_DP = 8f;
+    private static final float CARD_LEFT_FRACTION = 0.54f;
+    private static final float COMPACT_CARD_LEFT_FRACTION = 0.42f;
+    private static final float PORTRAIT_SIDE_BREATHING_DP = 4f;
 
     // Combined with SIDE_MARGIN_DP (16dp) inside the hero Box and Reddit's own 16dp section padding
     // on the right, these give a 16dp minimum left margin (matching stacked mode), 20dp right
@@ -110,8 +111,8 @@ public final class OneCardBookSpread {
     private static final float RIGHT_COMPACT_GAP_DP = 4f;
     private static final float RIGHT_NO_COMMENT_GAP_DP = 14f;
 
-    // Keep wide media stacked if splitting would shrink its linear size below 92% of stacked.
-    private static final float MIN_MEDIA_SCALE_VS_STACKED = 0.92f;
+    // Keep wide media stacked if splitting would shrink its linear size below 88% of stacked.
+    private static final float MIN_MEDIA_SCALE_VS_STACKED = 0.88f;
     private static final float ESTIMATED_STACKED_CHROME_DP = 152f;
     private static final float MEASURE_WIDTH_TOLERANCE_DP = 2f;
     private static final float MEASURE_HEIGHT_PAD_ALLOWANCE_DP = 24f;
@@ -243,21 +244,25 @@ public final class OneCardBookSpread {
     }
 
     /**
-     * Picks the left-pane width fraction fitted to the media's natural width at
-     * {@code availHeroHeightDp}: narrow portrait media yields its unused horizontal space to the
-     * right-pane title and comments, while square/landscape media expands up to
-     * {@link #MEDIA_MAX_LEFT_FRACTION}. Always preserves {@link #MIN_MEDIA_HERO_WIDTH_DP} on the
-     * left and {@link #MIN_COMMENT_WIDTH_DP} on the right.
+     * Picks the left-pane width fraction fitted to the post's content:
+     * <ul>
+     *   <li>Title-only text cards (no body text or link preview) use {@link #COMPACT_CARD_LEFT_FRACTION}
+     *       so the right-pane top comments get wider breathing room.</li>
+     *   <li>Text posts with body text and link cards use {@link #CARD_LEFT_FRACTION}.</li>
+     *   <li>Media posts size to the media's natural width at {@code availHeroHeightDp} within
+     *       {@code [MEDIA_MIN_LEFT_FRACTION, MEDIA_MAX_LEFT_FRACTION]}.</li>
+     * </ul>
+     * Always enforces the hero and right-pane comment minimum widths on every eligible screen.
      */
-    static float getLeftFraction(boolean isCardHero, float mediaAspectRatio, float feedWidthDp,
+    static float getLeftFraction(boolean isCardHero, boolean isCompactCardHero,
+                                 float mediaAspectRatio, float feedWidthDp,
                                  float availHeroHeightDp, float spreadDp) {
-        if (isCardHero) {
-            return CARD_LEFT_FRACTION;
-        }
         final float sideMargin = OneCardFeedPatch.SIDE_MARGIN_DP;
         final float rightClearance = computeRightClearanceDp(spreadDp);
         final float desired;
-        if (mediaAspectRatio > 0f && availHeroHeightDp > 0f && feedWidthDp > 0f) {
+        if (isCardHero) {
+            desired = isCompactCardHero ? COMPACT_CARD_LEFT_FRACTION : CARD_LEFT_FRACTION;
+        } else if (mediaAspectRatio > 0f && availHeroHeightDp > 0f && feedWidthDp > 0f) {
             final float naturalHeroW = availHeroHeightDp * mediaAspectRatio;
             final float neededLeftDp = naturalHeroW
                     + (rightClearance + PORTRAIT_SIDE_BREATHING_DP) * 2f;
@@ -269,7 +274,8 @@ public final class OneCardBookSpread {
         if (feedWidthDp <= 0f) {
             return desired;
         }
-        final float minForHero = (MIN_MEDIA_HERO_WIDTH_DP + sideMargin + rightClearance
+        final float minHeroDp = isCardHero ? MIN_CARD_HERO_WIDTH_DP : MIN_MEDIA_HERO_WIDTH_DP;
+        final float minForHero = (minHeroDp + sideMargin + rightClearance
                 + MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
         final float rightChromeDp = SPINE_RIGHT_GAP_DP + RIGHT_OUTER_INSET_DP + sideMargin * 2f;
         final float maxForComments = (feedWidthDp - rightChromeDp
@@ -308,7 +314,7 @@ public final class OneCardBookSpread {
         final float splitAvailH = computeSplitAvailHeroHeightDp(
                 stablePageHeightDp, safeSpread, columnTopPadDp, columnBottomPadDp);
         final float leftFraction = getLeftFraction(
-                false, aspectRatio, feedWidthDp, splitAvailH, safeSpread);
+                false, false, aspectRatio, feedWidthDp, splitAvailH, safeSpread);
         final float rightClearance = computeRightClearanceDp(safeSpread);
         final float splitHeroW = feedWidthDp * leftFraction - sideMargin - rightClearance;
         if (splitHeroW < MIN_MEDIA_HERO_WIDTH_DP) {

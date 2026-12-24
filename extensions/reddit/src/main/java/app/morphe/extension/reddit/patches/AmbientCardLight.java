@@ -1955,7 +1955,7 @@ final class AmbientCardLight {
         canvas.clipRect(clipLeft, 0f, cardWidth, cardHeight);
         try {
             OneCardTopComment.drawCards(canvas, left, availTop,
-                    right, availBottom, comments, accentRgb, isDark, density);
+                    right, availBottom, cardWidth, comments, accentRgb, isDark, density);
         } finally {
             canvas.restoreToCount(saved);
         }
