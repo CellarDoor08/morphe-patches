@@ -215,6 +215,7 @@ public final class OneCardFeedPatch {
     static final int CAPTION_MAX_LINES = 2;
     private static final int SPLIT_CAPTION_MAX_LINES = 5;
     private static final float TALL_TEXT_PAGE_HEIGHT_DP = 560f;
+    private static final float EXTRA_TALL_TEXT_PAGE_HEIGHT_DP = 700f;
 
     private static final float MIN_PAGE_HEIGHT_DP = 160f;
     private static final float COMPACT_PAGE_HEIGHT_DP = 360f;
@@ -235,8 +236,8 @@ public final class OneCardFeedPatch {
     private static final float COLUMN_TOP_PAD_DP = 10f;
     private static final float COLUMN_BOTTOM_PAD_DP = 8f;
     private static final float COLUMN_COMPACT_PAD_DP = 2f;
-    private static final float GLOW_TOP_GAP_DP = 12f;
-    private static final float GLOW_BOTTOM_GAP_DP = 14f;
+    private static final float GLOW_TOP_GAP_DP = 8f;
+    private static final float GLOW_BOTTOM_GAP_DP = 10f;
     private static final float GLOW_COMPACT_TOP_GAP_DP = 6f;
     private static final float GLOW_COMPACT_BOTTOM_GAP_DP = 8f;
     private static final float GLOW_TIGHT_GAP_DP = 4f;
@@ -247,6 +248,9 @@ public final class OneCardFeedPatch {
     private static final float CARD_HERO_COMPACT_VERTICAL_PAD_DP = 8f;
     private static final float BOTTOM_GROUP_GAP_DP = 8f;
     private static final float HERO_GROUP_GAP_DP = 6f;
+    private static final float MAX_STACKED_EDGE_GAP_DP = 16f;
+    private static final float MAX_STACKED_COMPACT_EDGE_GAP_DP = 8f;
+    private static final float MAX_COMMENT_FOOTER_CUSHION_DP = 4f;
     private static final float MIN_STACKED_MEDIA_CHROME_DP = 80f;
     private static final float COMMENT_FETCH_BUFFER_DP = 10f;
     private static final byte[] EMPTY_SPLIT_ROLES = new byte[0];
@@ -1341,8 +1345,8 @@ public final class OneCardFeedPatch {
                 stableH, stableSpreadDp,
                 getColumnTopPadDp(stableCompact), getColumnBottomPadDp(stableCompact));
         final float leftFraction = OneCardBookSpread.getLeftFraction(
-                info.isCardHero, info.mediaAspectRatio, metrics.feedWidthDp,
-                availHeroHeightDp, stableSpreadDp);
+                info.isCardHero, info.isCompactCardHero(), info.mediaAspectRatio,
+                metrics.feedWidthDp, availHeroHeightDp, stableSpreadDp);
         final float naturalHeroWidthDp = !info.isCardHero && info.mediaAspectRatio > 0f
                 ? availHeroHeightDp * info.mediaAspectRatio
                 : 0f;
@@ -1424,7 +1428,7 @@ public final class OneCardFeedPatch {
                 + getGlowTopGapDp(metrics) + getGlowBottomGapDp(metrics)
                 + COLUMN_TOP_PAD_DP + COLUMN_BOTTOM_PAD_DP
                 + MIN_STACKED_MEDIA_CHROME_DP;
-        final float needed = OneCardTopComment.MIN_CARD_HEIGHT_DP
+        final float needed = OneCardTopComment.getMinCardHeightDp(metrics.feedWidthDp, availW)
                 + OneCardTopComment.GAP_ABOVE_DP + OneCardTopComment.GAP_BELOW_DP
                 - COMMENT_FETCH_BUFFER_DP;
         return metrics.pageHeightDp - photoH - minOther >= needed;
@@ -1446,7 +1450,8 @@ public final class OneCardFeedPatch {
         if (comments.isEmpty()) {
             return OneCardTopComment.CommentPlan.NONE;
         }
-        return OneCardTopComment.estimatePlanDp(comments, cardWidthDp, extraGapDp, density);
+        return OneCardTopComment.estimatePlanDp(
+                comments, metrics.feedWidthDp, cardWidthDp, extraGapDp, density);
     }
 
     private static float getCommentExtraGapDp(PostLayoutInfo info) {
@@ -2010,6 +2015,10 @@ public final class OneCardFeedPatch {
                     && (afterFooterSections == null || !afterFooterSections.contains(rawSection));
         }
 
+        boolean isCompactCardHero() {
+            return isCardHero && weightedCardSection == null;
+        }
+
         boolean isTopCommentEligible() {
             return isTextOnly || isLinkPost || isMediaPost;
         }
@@ -2186,6 +2195,9 @@ public final class OneCardFeedPatch {
         }
         if (metrics.compact) {
             return 5;
+        }
+        if (metrics.pageHeightDp >= EXTRA_TALL_TEXT_PAGE_HEIGHT_DP) {
+            return 16;
         }
         return (isSplit || metrics.pageHeightDp >= TALL_TEXT_PAGE_HEIGHT_DP) ? 14 : 10;
     }
@@ -2680,16 +2692,22 @@ public final class OneCardFeedPatch {
             final float density = getSafeDensity();
             final int bottomGap = Math.round((compact ? 3f : BOTTOM_GROUP_GAP_DP) * density);
             final int heroGap = Math.round((compact ? 2f : HERO_GROUP_GAP_DP) * density);
+            final int maxEdgeGap = Math.round((compact
+                    ? MAX_STACKED_COMPACT_EDGE_GAP_DP
+                    : MAX_STACKED_EDGE_GAP_DP) * density);
+            final int maxCommentFooterCushion = Math.round(MAX_COMMENT_FOOTER_CUSHION_DP * density);
             final int oneCardPx = Math.round(commentPlan.oneCardDp() * density);
             final int minOneCardPx = Math.round(commentPlan.minOneCardDp() * density);
             final int twoCardPx = Math.round(commentPlan.twoCardDp() * density);
             final int minTwoCardPx = Math.round(commentPlan.minTwoCardDp() * density);
             arrangeBalanced(totalSize, sizes, outPositions, heroStart, heroEnd,
-                    bottomGap, heroGap, oneCardPx, minOneCardPx, twoCardPx, minTwoCardPx);
+                    bottomGap, heroGap, maxEdgeGap, maxCommentFooterCushion,
+                    oneCardPx, minOneCardPx, twoCardPx, minTwoCardPx);
         }
 
         static void arrangeBalanced(int totalSize, int[] sizes, int[] outPositions,
                                     int heroStart, int heroEnd, int desiredBottomGap, int desiredHeroGap,
+                                    int maxEdgeGapPx, int maxCommentFooterCushionPx,
                                     int oneCardReservePx, int minOneCardReservePx,
                                     int twoCardReservePx, int minTwoCardReservePx) {
             final int count = sizes.length;
@@ -2727,13 +2745,6 @@ public final class OneCardFeedPatch {
                 heroEnd = Math.min(heroEnd, count - 1);
             }
 
-            // Pin leading sections (header) to the top.
-            int topEnd = 0;
-            for (int i = 0; i < heroStart; i++) {
-                outPositions[i] = topEnd;
-                topEnd += sizes[i];
-            }
-
             final int bottomGaps = Math.max(0, countNonZero(sizes, heroEnd + 1, count) - 1);
             final int heroGaps = Math.max(0, countNonZero(sizes, heroStart, heroEnd + 1) - 1);
             final int wantedGapPx = bottomGaps * desiredBottomGap + heroGaps * desiredHeroGap;
@@ -2744,47 +2755,84 @@ public final class OneCardFeedPatch {
                     ? (int) ((long) desiredHeroGap * extra / wantedGapPx)
                     : desiredHeroGap;
 
-            // Pin trailing sections (title, caption, action bar) to the bottom, ignoring collapsed
-            // 0px sections (such as hidden awards or empty SDUI cells) so they add no dead gaps.
-            int bottomStart = totalSize;
-            boolean placedBottom = false;
-            for (int i = count - 1; i > heroEnd; i--) {
-                if (sizes[i] <= 0) {
-                    outPositions[i] = bottomStart;
-                    continue;
-                }
-                if (placedBottom) {
-                    bottomStart -= bottomGap;
-                }
-                bottomStart -= sizes[i];
-                outPositions[i] = bottomStart;
-                placedBottom = true;
+            int topHeight = 0;
+            for (int i = 0; i < heroStart; i++) {
+                topHeight += sizes[i];
             }
-
-            // Center the hero group (paired with 0, 1, or 2 top-comment cards) in the middle.
             int heroHeight = heroGaps * heroGap;
             for (int i = heroStart; i <= heroEnd; i++) {
                 heroHeight += sizes[i];
             }
-            final int middleSpace = Math.max(0, bottomStart - topEnd);
+            int bottomHeight = bottomGaps * bottomGap;
+            for (int i = heroEnd + 1; i < count; i++) {
+                bottomHeight += sizes[i];
+            }
+
+            final int middleSpace = Math.max(0, totalSize - topHeight - bottomHeight);
             final int freeForComment = Math.max(0, middleSpace - heroHeight);
             final int reservedComment = chooseCommentReservePx(
                     freeForComment, oneCardReservePx, minOneCardReservePx,
                     twoCardReservePx, minTwoCardReservePx);
-            final int pairHeight = heroHeight + reservedComment;
-            int heroY = topEnd + Math.max(0, (middleSpace - pairHeight) / 2);
+            final int leftover = Math.max(0, middleSpace - heroHeight - reservedComment);
+
+            // Keep header, hero, comments, and Like/Save grouped cohesively on tall screens (like
+            // unfolded vertical) instead of stranding header and footer across huge empty voids.
+            final int safeMaxEdge = Math.max(0, maxEdgeGapPx);
+            final int topEdgeGap = topHeight > 0
+                    ? Math.min(safeMaxEdge, bottomHeight > 0 ? leftover / 2 : leftover)
+                    : 0;
+            final int remainingLeftover = Math.max(0, leftover - topEdgeGap);
+            final int bottomEdgeGap;
+            if (bottomHeight <= 0) {
+                bottomEdgeGap = 0;
+            } else if (reservedComment > 0) {
+                // reservedComment already includes GAP_ABOVE_DP + GAP_BELOW_DP; keep at most a tiny
+                // cushion before the footer so comments and Like/Save stay visually connected.
+                bottomEdgeGap = Math.min(Math.max(0, maxCommentFooterCushionPx), remainingLeftover);
+            } else {
+                bottomEdgeGap = Math.min(safeMaxEdge, remainingLeftover);
+            }
+
+            final int totalGroupHeight = topHeight + topEdgeGap + heroHeight
+                    + reservedComment + bottomEdgeGap + bottomHeight;
+            final int groupStartY = Math.max(0, (totalSize - totalGroupHeight) / 2);
+
+            int y = groupStartY;
+            for (int i = 0; i < heroStart; i++) {
+                outPositions[i] = y;
+                y += sizes[i];
+            }
+
+            y += topEdgeGap;
             boolean placedHero = false;
             for (int i = heroStart; i <= heroEnd; i++) {
                 if (sizes[i] <= 0) {
-                    outPositions[i] = heroY;
+                    outPositions[i] = y;
                     continue;
                 }
                 if (placedHero) {
-                    heroY += heroGap;
+                    y += heroGap;
                 }
-                outPositions[i] = heroY;
-                heroY += sizes[i];
+                outPositions[i] = y;
+                y += sizes[i];
                 placedHero = true;
+            }
+
+            // Place trailing sections (e.g. Like/Save footer) top-down after the comment band,
+            // skipping collapsed 0px sections so they add no dead gaps.
+            y += reservedComment + bottomEdgeGap;
+            boolean placedBottom = false;
+            for (int i = heroEnd + 1; i < count; i++) {
+                if (sizes[i] <= 0) {
+                    outPositions[i] = y;
+                    continue;
+                }
+                if (placedBottom) {
+                    y += bottomGap;
+                }
+                outPositions[i] = y;
+                y += sizes[i];
+                placedBottom = true;
             }
         }
 
