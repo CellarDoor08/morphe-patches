@@ -114,7 +114,7 @@ public final class OneCardTopComment {
     }
 
     static final int MAX_COMMENTS = 2;
-    static final float MIN_CARD_HEIGHT_DP = 84f;
+    static final float MIN_CARD_HEIGHT_DP = 76f;
     static final float GAP_ABOVE_DP = 18f;
     static final float GAP_BETWEEN_DP = 16f;
     static final float GAP_BELOW_DP = 16f;
@@ -123,10 +123,11 @@ public final class OneCardTopComment {
     private static final float TWO_CARD_EXTRA_BREATHING_DP = 12f;
     private static final float PLAN_ROUNDING_CUSHION_DP = 2f;
     private static final float LARGE_FEED_WIDTH_DP = 560f;
-    private static final float SCALE_CARD_WIDTH_MIN_DP = 300f;
-    private static final float SCALE_CARD_WIDTH_MAX_DP = 480f;
-    private static final float LARGE_SCREEN_MIN_SCALE = 1.10f;
-    private static final float LARGE_SCREEN_MAX_SCALE = 1.18f;
+    private static final float SCALE_CARD_WIDTH_MIN_DP = 320f;
+    private static final float SCALE_CARD_WIDTH_MAX_DP = 500f;
+    private static final float LARGE_SCREEN_MIN_SCALE = 1.18f;
+    private static final float LARGE_SCREEN_MAX_SCALE = 1.26f;
+    private static final float MAX_EFFECTIVE_TEXT_SCALE = 1.45f;
     private static final float CORNER_DP = OneCardFeedPatch.HERO_CORNER_DP;
     private static final float MIN_CARD_WIDTH_DP = 140f;
     private static final float PAD_HORIZONTAL_DP = 16f;
@@ -714,20 +715,42 @@ public final class OneCardTopComment {
     // region Measuring & drawing.
 
     /**
+     * Pure comment-card scaling math (kept free of Android Paint/Handler static initialization so
+     * it can be verified directly in JVM tests).
+     */
+    static final class CommentMetrics {
+        private CommentMetrics() {
+        }
+
+        static float computeCardScale(float feedWidthDp, float cardWidthDp) {
+            if (feedWidthDp < LARGE_FEED_WIDTH_DP) {
+                return 1f;
+            }
+            final float span = SCALE_CARD_WIDTH_MAX_DP - SCALE_CARD_WIDTH_MIN_DP;
+            final float t = Math.max(0f, Math.min(1f, (cardWidthDp - SCALE_CARD_WIDTH_MIN_DP) / span));
+            return LARGE_SCREEN_MIN_SCALE + (LARGE_SCREEN_MAX_SCALE - LARGE_SCREEN_MIN_SCALE) * t;
+        }
+
+        static float getMinCardHeightDp(float feedWidthDp, float cardWidthDp) {
+            final float scale = computeCardScale(feedWidthDp, cardWidthDp);
+            return MIN_CARD_HEIGHT_DP * (1f + (scale - 1f) * 0.5f);
+        }
+
+        static float computeEffectiveTextScale(float clampedFontScale, float cardScale) {
+            return Math.min(MAX_EFFECTIVE_TEXT_SCALE, clampedFontScale * cardScale);
+        }
+    }
+
+    /**
      * Scales comment card typography and padding smoothly on wide unfolded screens (such as a Z
      * Fold) while leaving folded cover screens and narrow panes at {@code 1.0f}.
      */
     static float computeCardScale(float feedWidthDp, float cardWidthDp) {
-        if (feedWidthDp < LARGE_FEED_WIDTH_DP) {
-            return 1f;
-        }
-        final float span = SCALE_CARD_WIDTH_MAX_DP - SCALE_CARD_WIDTH_MIN_DP;
-        final float t = Math.max(0f, Math.min(1f, (cardWidthDp - SCALE_CARD_WIDTH_MIN_DP) / span));
-        return LARGE_SCREEN_MIN_SCALE + (LARGE_SCREEN_MAX_SCALE - LARGE_SCREEN_MIN_SCALE) * t;
+        return CommentMetrics.computeCardScale(feedWidthDp, cardWidthDp);
     }
 
     static float getMinCardHeightDp(float feedWidthDp, float cardWidthDp) {
-        return MIN_CARD_HEIGHT_DP * computeCardScale(feedWidthDp, cardWidthDp);
+        return CommentMetrics.getMinCardHeightDp(feedWidthDp, cardWidthDp);
     }
 
     /**
@@ -749,7 +772,7 @@ public final class OneCardTopComment {
         }
 
         final float chromePx = getCardChromeHeightPx(density, cardScale);
-        final float minCardDp = MIN_CARD_HEIGHT_DP * cardScale;
+        final float minCardDp = getMinCardHeightDp(feedWidthDp, cardWidthDp);
         final StaticLayout singleLayout =
                 buildBodyLayout(comments.get(0).body, innerWidthPx, MAX_BODY_LINES_SINGLE);
         final float h1SingleDp = Math.max(minCardDp, (chromePx + singleLayout.getHeight()) / density);
@@ -794,8 +817,10 @@ public final class OneCardTopComment {
             return;
         }
 
-        final float cardScale = computeCardScale(feedWidthPx / density, width / density);
-        if (availHeight < MIN_CARD_HEIGHT_DP * cardScale * density) {
+        final float feedWidthDp = feedWidthPx / density;
+        final float cardWidthDp = width / density;
+        final float cardScale = computeCardScale(feedWidthDp, cardWidthDp);
+        if (availHeight < getMinCardHeightDp(feedWidthDp, cardWidthDp) * density) {
             return;
         }
 
@@ -1029,7 +1054,8 @@ public final class OneCardTopComment {
     }
 
     private static void configureTextSizes(float density, float cardScale) {
-        final float scaled = density * getClampedFontScale() * cardScale;
+        final float effectiveScale = CommentMetrics.computeEffectiveTextScale(getClampedFontScale(), cardScale);
+        final float scaled = density * effectiveScale;
         LABEL_PAINT.setTextSize(LABEL_TEXT_SP * scaled);
         AUTHOR_PAINT.setTextSize(AUTHOR_TEXT_SP * scaled);
         SCORE_PAINT.setTextSize(SCORE_TEXT_SP * scaled);
