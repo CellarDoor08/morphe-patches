@@ -102,12 +102,10 @@ public final class OneCardBookSpread {
     private static final float MIN_CARD_HERO_WIDTH_DP = 240f;
     private static final float MIN_MEDIA_HERO_WIDTH_DP = 100f;
     private static final float MIN_READABLE_COMMENT_WIDTH_DP = 290f;
-    private static final float MIN_CARD_WIDE_COMMENT_WIDTH_DP = 315f;
     private static final float AUTO_MIN_COMMENT_WIDTH_FLOOR_DP = 310f;
     private static final float AUTO_MIN_COMMENT_WIDTH_WIDE_DP = 410f;
     private static final float AUTO_MIN_COMMENT_WIDTH_FRACTION = 0.43f;
     private static final float DEFAULT_SPLIT_RATIO = 0.50f;
-    private static final float WIDE_CARD_SPLIT_RATIO = 0.60f;
     private static final float MEDIA_FIT_TOLERANCE = 0.92f;
 
     // Combined with SIDE_MARGIN_DP (16dp) inside the hero Box and Reddit's own 16dp section padding
@@ -325,17 +323,17 @@ public final class OneCardBookSpread {
      * Picks the best Book-Spread split ratio strictly from {@link #SPLIT_RATIOS}
      * ({@code 25/75}, {@code 40/60}, {@code 50/50}, {@code 60/40}, {@code 75/25}):
      * <ul>
+     *   <li>Whenever a post has no real photo or video media ({@code !hasRealMedia} — text posts,
+     *       title-only posts, web link cards, and links with preview thumbnails), always uses a
+     *       balanced {@code 50/50} split.</li>
      *   <li>Rejects any ratio that would squeeze right-side text below readable line width
      *       (for example, {@code 75/25} is skipped on Z Fold 8 and used only on wide tablets).</li>
-     *   <li>For media posts, picks the tightest valid left ratio that still displays at least 92%
-     *       of the maximum visible media width, maximizing both image clarity and reading width
-     *       without leaving wasted black sidebars.</li>
-     *   <li>For text and link cards (in {@link BookSpreadMode#ALWAYS}), uses {@code 60/40} when
-     *       right comments stay spacious ({@code >= 315dp}), and {@code 50/50} for compact
-     *       title-only posts or narrower windows.</li>
+     *   <li>For real photo/video posts, picks the tightest valid left ratio that still displays at
+     *       least 92% of the maximum visible media width, maximizing both image clarity and reading
+     *       width without leaving wasted black sidebars.</li>
      * </ul>
      */
-    static float getLeftFraction(BookSpreadMode mode, boolean isCardHero, boolean isCompactCardHero,
+    static float getLeftFraction(BookSpreadMode mode, boolean hasRealMedia, boolean isCardHero,
                                  float mediaAspectRatio, float feedWidthDp,
                                  float availHeroHeightDp, float spreadDp) {
         if (feedWidthDp <= 0f) {
@@ -352,19 +350,7 @@ public final class OneCardBookSpread {
             return DEFAULT_SPLIT_RATIO;
         }
 
-        if (isCardHero) {
-            if (!isCompactCardHero) {
-                for (int i = 0; i < validCount; i++) {
-                    if (valid[i] == WIDE_CARD_SPLIT_RATIO
-                            && computeRightTextWidthDp(WIDE_CARD_SPLIT_RATIO, feedWidthDp) >= MIN_CARD_WIDE_COMMENT_WIDTH_DP) {
-                        return WIDE_CARD_SPLIT_RATIO;
-                    }
-                }
-            }
-            return pickClosestRatio(valid, validCount, DEFAULT_SPLIT_RATIO);
-        }
-
-        if (mediaAspectRatio <= 0f || availHeroHeightDp <= 0f) {
+        if (!hasRealMedia || mediaAspectRatio <= 0f || availHeroHeightDp <= 0f) {
             return pickClosestRatio(valid, validCount, DEFAULT_SPLIT_RATIO);
         }
 
@@ -402,8 +388,8 @@ public final class OneCardBookSpread {
     }
 
     /**
-     * Decides whether a media post should use Book-Spread in {@link BookSpreadMode#AUTO} without
-     * shrinking the image/video or cramping the right text column. Only portrait media
+     * Decides whether a real media post should use Book-Spread in {@link BookSpreadMode#AUTO}
+     * without shrinking the image/video or cramping the right text column. Only portrait media
      * ({@code <= 0.85}) splits side-by-side in Auto; square and landscape media stay full-width
      * stacked. Uses {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or showing
      * the top or bottom bar never flips the same post between split and stacked.
@@ -420,7 +406,7 @@ public final class OneCardBookSpread {
         final float splitAvailH = computeSplitAvailHeroHeightDp(
                 stablePageHeightDp, safeSpread, columnTopPadDp, columnBottomPadDp);
         final float leftFraction = getLeftFraction(
-                BookSpreadMode.AUTO, false, false, aspectRatio, feedWidthDp, splitAvailH, safeSpread);
+                BookSpreadMode.AUTO, true, false, aspectRatio, feedWidthDp, splitAvailH, safeSpread);
         final float splitHeroW = computeLeftHeroWidthDp(leftFraction, feedWidthDp, safeSpread);
         if (splitHeroW < MIN_MEDIA_HERO_WIDTH_DP) {
             return false;

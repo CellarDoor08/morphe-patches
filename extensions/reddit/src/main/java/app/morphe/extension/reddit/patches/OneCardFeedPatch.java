@@ -1354,7 +1354,7 @@ public final class OneCardFeedPatch {
                 stableH, stableSpreadDp,
                 getColumnTopPadDp(stableCompact), getColumnBottomPadDp(stableCompact));
         final float leftFraction = OneCardBookSpread.getLeftFraction(
-                mode, info.isCardHero, info.isCompactCardHero(), info.mediaAspectRatio,
+                mode, info.hasRealMedia, info.isCardHero, info.mediaAspectRatio,
                 metrics.feedWidthDp, availHeroHeightDp, stableSpreadDp);
         final float naturalHeroWidthDp = !info.isCardHero && info.mediaAspectRatio > 0f
                 ? availHeroHeightDp * info.mediaAspectRatio
@@ -1367,9 +1367,11 @@ public final class OneCardFeedPatch {
      * <ul>
      *   <li>{@link OneCardBookSpread.BookSpreadMode#OFF}: never splits (always stacked).</li>
      *   <li>{@link OneCardBookSpread.BookSpreadMode#ALWAYS}: splits every eligible post on wide
-     *       horizontal screens using the best discrete ratio.</li>
-     *   <li>{@link OneCardBookSpread.BookSpreadMode#AUTO}: splits portrait media ({@code <= 0.85})
-     *       while keeping square/landscape media, text posts, and web-link cards full-width stacked.</li>
+     *       horizontal screens (always {@code 50/50} when there is no real photo/video media, or
+     *       the best discrete ratio for real media).</li>
+     *   <li>{@link OneCardBookSpread.BookSpreadMode#AUTO}: splits portrait real media
+     *       ({@code <= 0.85}) while keeping square/landscape media, text posts, links, and link
+     *       thumbnails full-width stacked.</li>
      * </ul>
      * Media sizing is checked strictly against {@code metrics.stablePageHeightDp} so showing or
      * hiding the top or bottom bar never flips a post between split and stacked.
@@ -1385,7 +1387,7 @@ public final class OneCardFeedPatch {
         if (mode == OneCardBookSpread.BookSpreadMode.ALWAYS) {
             return true;
         }
-        if (info.isCardHero) {
+        if (!info.hasRealMedia) {
             return false;
         }
         final float stableH = metrics.stablePageHeightDp;
@@ -1937,9 +1939,10 @@ public final class OneCardFeedPatch {
             canBookSpread = false;
         }
 
-        return new PostLayoutInfo(fullId, hasMedia, hasFlex, isCardHero, isTextOnly, isLinkPost,
-                isMediaPost, firstMediaRatio, heroStart, heroEnd, firstCardObj, lastCardObj,
-                weightedCard, afterFooterSections, splitRoles, weightedLeftIndex, canBookSpread);
+        return new PostLayoutInfo(fullId, hasMedia, hasNonLinkMedia, hasFlex, isCardHero,
+                isTextOnly, isLinkPost, isMediaPost, firstMediaRatio, heroStart, heroEnd,
+                firstCardObj, lastCardObj, weightedCard, afterFooterSections,
+                splitRoles, weightedLeftIndex, canBookSpread);
     }
 
     /**
@@ -1984,6 +1987,11 @@ public final class OneCardFeedPatch {
         @Nullable
         final String fullId;
         final boolean hasMedia;
+        /**
+         * True only for actual photo, video, gallery, or YouTube media — never for web links or
+         * link preview thumbnails ({@link MediaLinkSection} / {@link LinkCardSection}).
+         */
+        final boolean hasRealMedia;
         final boolean hasFlex;
         final boolean isCardHero;
         final boolean isTextOnly;
@@ -2004,9 +2012,9 @@ public final class OneCardFeedPatch {
         final int weightedLeftIndex;
         final boolean canBookSpread;
 
-        PostLayoutInfo(@Nullable String fullId, boolean hasMedia, boolean hasFlex,
-                       boolean isCardHero, boolean isTextOnly, boolean isLinkPost,
-                       boolean isMediaPost, float mediaAspectRatio,
+        PostLayoutInfo(@Nullable String fullId, boolean hasMedia, boolean hasRealMedia,
+                       boolean hasFlex, boolean isCardHero, boolean isTextOnly,
+                       boolean isLinkPost, boolean isMediaPost, float mediaAspectRatio,
                        int heroStart, int heroEnd,
                        @Nullable Object firstCardSection, @Nullable Object lastCardSection,
                        @Nullable Object weightedCardSection,
@@ -2014,6 +2022,7 @@ public final class OneCardFeedPatch {
                        byte[] splitRoles, int weightedLeftIndex, boolean canBookSpread) {
             this.fullId = fullId;
             this.hasMedia = hasMedia;
+            this.hasRealMedia = hasRealMedia;
             this.hasFlex = hasFlex;
             this.isCardHero = isCardHero;
             this.isTextOnly = isTextOnly;
@@ -2035,10 +2044,6 @@ public final class OneCardFeedPatch {
             return isCardHero
                     && isCardHeroSection(unwrappedSection)
                     && (afterFooterSections == null || !afterFooterSections.contains(rawSection));
-        }
-
-        boolean isCompactCardHero() {
-            return isCardHero && weightedCardSection == null;
         }
 
         boolean isTopCommentEligible() {
