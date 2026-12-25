@@ -74,28 +74,41 @@ public final class OneCardBookSpread {
 
     // endregion
 
+    /**
+     * User-selectable Book-Spread layout modes for wide horizontal screens.
+     */
+    public enum BookSpreadMode {
+        OFF,
+        AUTO,
+        ALWAYS
+    }
+
     // region Slot roles and layout constants.
 
     static final byte SLOT_LEFT = 0;
     static final byte SLOT_RIGHT_TOP = 1;
     static final byte SLOT_RIGHT_BOTTOM = 2;
 
+    /**
+     * The only allowed left/right Book-Spread split ratios: 25/75, 40/60, 50/50, 60/40, and 75/25.
+     */
+    static final float[] SPLIT_RATIOS = { 0.25f, 0.40f, 0.50f, 0.60f, 0.75f };
+
     static final float MIN_WIDTH_DP = 720f;
     static final float MIN_WINDOW_HEIGHT_DP = 500f;
     static final float MIN_PAGE_HEIGHT_DP = 320f;
     static final float MAX_GLOW_SPREAD_DP = 44f;
 
-    private static final float MIN_CARD_HERO_WIDTH_DP = 260f;
-    private static final float MIN_MEDIA_HERO_WIDTH_DP = 140f;
-    private static final float MIN_COMMENT_WIDTH_FLOOR_DP = 310f;
-    private static final float MIN_COMMENT_WIDTH_WIDE_DP = 410f;
-    private static final float MIN_COMMENT_WIDTH_FRACTION = 0.45f;
-    private static final float MEDIA_MIN_LEFT_FRACTION = 0.30f;
-    private static final float MEDIA_MAX_LEFT_FRACTION = 0.50f;
-    private static final float MEDIA_FALLBACK_LEFT_FRACTION = 0.50f;
-    private static final float CARD_LEFT_FRACTION = 0.52f;
-    private static final float COMPACT_CARD_LEFT_FRACTION = 0.42f;
-    private static final float PORTRAIT_SIDE_BREATHING_DP = 4f;
+    private static final float MIN_CARD_HERO_WIDTH_DP = 240f;
+    private static final float MIN_MEDIA_HERO_WIDTH_DP = 100f;
+    private static final float MIN_READABLE_COMMENT_WIDTH_DP = 290f;
+    private static final float MIN_CARD_WIDE_COMMENT_WIDTH_DP = 315f;
+    private static final float AUTO_MIN_COMMENT_WIDTH_FLOOR_DP = 310f;
+    private static final float AUTO_MIN_COMMENT_WIDTH_WIDE_DP = 410f;
+    private static final float AUTO_MIN_COMMENT_WIDTH_FRACTION = 0.43f;
+    private static final float DEFAULT_SPLIT_RATIO = 0.50f;
+    private static final float WIDE_CARD_SPLIT_RATIO = 0.60f;
+    private static final float MEDIA_FIT_TOLERANCE = 0.92f;
 
     // Combined with SIDE_MARGIN_DP (16dp) inside the hero Box and Reddit's own 16dp section padding
     // on the right, these give a 16dp minimum left margin (matching stacked mode), 20dp right
@@ -113,9 +126,8 @@ public final class OneCardBookSpread {
     private static final float RIGHT_COMPACT_GAP_DP = 4f;
     private static final float RIGHT_NO_COMMENT_GAP_DP = 14f;
 
-    // Only portrait media (<= 4:5 / 0.85) uses Book-Spread so the right text column stays wide
-    // (>= 410dp on Z Fold 8) without choppy multi-line breaks; square and landscape media stay
-    // full-width stacked.
+    // In Auto mode, only portrait media (<= 4:5 / 0.85) uses Book-Spread so square and landscape
+    // media stay full-width stacked; Always mode splits every post using the best discrete ratio.
     static final float MAX_MEDIA_SPLIT_ASPECT_RATIO = 0.85f;
     private static final float MIN_MEDIA_SCALE_VS_STACKED = 0.90f;
     private static final float MIN_SPLIT_VERTICAL_FILL = 0.55f;
@@ -250,57 +262,132 @@ public final class OneCardBookSpread {
     }
 
     /**
-     * @return Minimum inner text/comment width (in dp) required for the Book-Spread right pane so
-     *         titles, captions, and comments stay wide and comfortable to read without choppy line
-     *         wrapping (310dp on 720dp zoomed screens, scaling up to 410dp on unfolded foldables).
+     * @return Minimum inner text/comment width (in dp) enforced when picking a split ratio:
+     *         {@code 290dp} (~7-8 words/line) in {@link BookSpreadMode#ALWAYS}, and a wider
+     *         {@code 310-410dp} target in {@link BookSpreadMode#AUTO}.
      */
-    static float getMinCommentWidthDp(float feedWidthDp) {
-        return Math.min(MIN_COMMENT_WIDTH_WIDE_DP,
-                Math.max(MIN_COMMENT_WIDTH_FLOOR_DP, feedWidthDp * MIN_COMMENT_WIDTH_FRACTION));
+    static float getMinCommentWidthDp(BookSpreadMode mode, float feedWidthDp) {
+        if (mode == BookSpreadMode.AUTO) {
+            return Math.min(AUTO_MIN_COMMENT_WIDTH_WIDE_DP,
+                    Math.max(AUTO_MIN_COMMENT_WIDTH_FLOOR_DP, feedWidthDp * AUTO_MIN_COMMENT_WIDTH_FRACTION));
+        }
+        return MIN_READABLE_COMMENT_WIDTH_DP;
+    }
+
+    private static float computeLeftHeroWidthDp(float leftFraction, float feedWidthDp, float spreadDp) {
+        return feedWidthDp * leftFraction - OneCardFeedPatch.SIDE_MARGIN_DP - computeRightClearanceDp(spreadDp);
+    }
+
+    private static float computeRightTextWidthDp(float leftFraction, float feedWidthDp) {
+        final float rightChromeDp = SPINE_RIGHT_GAP_DP + RIGHT_OUTER_INSET_DP + OneCardFeedPatch.SIDE_MARGIN_DP * 2f;
+        return feedWidthDp - feedWidthDp * leftFraction - rightChromeDp;
+    }
+
+    private static boolean isSplitRatioValid(float leftFraction, float feedWidthDp, float spreadDp,
+                                             boolean isCardHero, float minRightTextDp) {
+        final float minHeroDp = isCardHero ? MIN_CARD_HERO_WIDTH_DP : MIN_MEDIA_HERO_WIDTH_DP;
+        return computeLeftHeroWidthDp(leftFraction, feedWidthDp, spreadDp) >= minHeroDp + MEASURE_WIDTH_TOLERANCE_DP
+                && computeRightTextWidthDp(leftFraction, feedWidthDp) >= minRightTextDp + MEASURE_WIDTH_TOLERANCE_DP;
+    }
+
+    private static int collectValidRatios(float[] outRatios, float feedWidthDp, float spreadDp,
+                                          boolean isCardHero, float minRightTextDp) {
+        int count = 0;
+        for (float ratio : SPLIT_RATIOS) {
+            if (isSplitRatioValid(ratio, feedWidthDp, spreadDp, isCardHero, minRightTextDp)) {
+                outRatios[count++] = ratio;
+            }
+        }
+        return count;
+    }
+
+    private static float pickClosestRatio(float[] ratios, int count, float target) {
+        float best = ratios[0];
+        float bestDiff = Math.abs(best - target);
+        for (int i = 1; i < count; i++) {
+            float diff = Math.abs(ratios[i] - target);
+            if (diff < bestDiff) {
+                best = ratios[i];
+                bestDiff = diff;
+            }
+        }
+        return best;
+    }
+
+    private static float computeVisibleMediaWidthDp(float leftFraction, float feedWidthDp,
+                                                    float availHeroHeightDp, float spreadDp,
+                                                    float mediaAspectRatio) {
+        final float leftHeroW = computeLeftHeroWidthDp(leftFraction, feedWidthDp, spreadDp);
+        return Math.min(leftHeroW, availHeroHeightDp * mediaAspectRatio);
     }
 
     /**
-     * Picks the left-pane width fraction fitted to the post's content:
+     * Picks the best Book-Spread split ratio strictly from {@link #SPLIT_RATIOS}
+     * ({@code 25/75}, {@code 40/60}, {@code 50/50}, {@code 60/40}, {@code 75/25}):
      * <ul>
-     *   <li>Title-only text cards (no body text or link preview) use {@link #COMPACT_CARD_LEFT_FRACTION}
-     *       so the right-pane top comments get wider breathing room.</li>
-     *   <li>Text posts with body text and link cards use {@link #CARD_LEFT_FRACTION}.</li>
-     *   <li>Portrait media posts size to the media's natural width at {@code availHeroHeightDp}
-     *       within {@code [MEDIA_MIN_LEFT_FRACTION, MEDIA_MAX_LEFT_FRACTION]}.</li>
+     *   <li>Rejects any ratio that would squeeze right-side text below readable line width
+     *       (for example, {@code 75/25} is skipped on Z Fold 8 and used only on wide tablets).</li>
+     *   <li>For media posts, picks the tightest valid left ratio that still displays at least 92%
+     *       of the maximum visible media width, maximizing both image clarity and reading width
+     *       without leaving wasted black sidebars.</li>
+     *   <li>For text and link cards (in {@link BookSpreadMode#ALWAYS}), uses {@code 60/40} when
+     *       right comments stay spacious ({@code >= 315dp}), and {@code 50/50} for compact
+     *       title-only posts or narrower windows.</li>
      * </ul>
-     * Always enforces the hero and right-pane readable text minimum widths on every eligible screen.
      */
-    static float getLeftFraction(boolean isCardHero, boolean isCompactCardHero,
+    static float getLeftFraction(BookSpreadMode mode, boolean isCardHero, boolean isCompactCardHero,
                                  float mediaAspectRatio, float feedWidthDp,
                                  float availHeroHeightDp, float spreadDp) {
-        final float sideMargin = OneCardFeedPatch.SIDE_MARGIN_DP;
-        final float rightClearance = computeRightClearanceDp(spreadDp);
-        final float desired;
-        if (isCardHero) {
-            desired = isCompactCardHero ? COMPACT_CARD_LEFT_FRACTION : CARD_LEFT_FRACTION;
-        } else if (mediaAspectRatio > 0f && availHeroHeightDp > 0f && feedWidthDp > 0f) {
-            final float naturalHeroW = availHeroHeightDp * mediaAspectRatio;
-            final float neededLeftDp = naturalHeroW
-                    + (rightClearance + PORTRAIT_SIDE_BREATHING_DP) * 2f;
-            desired = Math.max(MEDIA_MIN_LEFT_FRACTION,
-                    Math.min(MEDIA_MAX_LEFT_FRACTION, neededLeftDp / feedWidthDp));
-        } else {
-            desired = MEDIA_FALLBACK_LEFT_FRACTION;
-        }
         if (feedWidthDp <= 0f) {
-            return desired;
+            return DEFAULT_SPLIT_RATIO;
         }
-        final float minHeroDp = isCardHero ? MIN_CARD_HERO_WIDTH_DP : MIN_MEDIA_HERO_WIDTH_DP;
-        final float minForHero = (minHeroDp + sideMargin + rightClearance
-                + MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
-        final float rightChromeDp = SPINE_RIGHT_GAP_DP + RIGHT_OUTER_INSET_DP + sideMargin * 2f;
-        final float minCommentDp = getMinCommentWidthDp(feedWidthDp);
-        final float maxForComments = (feedWidthDp - rightChromeDp
-                - minCommentDp - MEASURE_WIDTH_TOLERANCE_DP) / feedWidthDp;
-        if (minForHero >= maxForComments) {
-            return maxForComments;
+        final float[] valid = new float[SPLIT_RATIOS.length];
+        int validCount = collectValidRatios(
+                valid, feedWidthDp, spreadDp, isCardHero, getMinCommentWidthDp(mode, feedWidthDp));
+        if (validCount == 0 && mode == BookSpreadMode.AUTO) {
+            validCount = collectValidRatios(
+                    valid, feedWidthDp, spreadDp, isCardHero, MIN_READABLE_COMMENT_WIDTH_DP);
         }
-        return Math.max(minForHero, Math.min(desired, maxForComments));
+        if (validCount == 0) {
+            return DEFAULT_SPLIT_RATIO;
+        }
+
+        if (isCardHero) {
+            if (!isCompactCardHero) {
+                for (int i = 0; i < validCount; i++) {
+                    if (valid[i] == WIDE_CARD_SPLIT_RATIO
+                            && computeRightTextWidthDp(WIDE_CARD_SPLIT_RATIO, feedWidthDp) >= MIN_CARD_WIDE_COMMENT_WIDTH_DP) {
+                        return WIDE_CARD_SPLIT_RATIO;
+                    }
+                }
+            }
+            return pickClosestRatio(valid, validCount, DEFAULT_SPLIT_RATIO);
+        }
+
+        if (mediaAspectRatio <= 0f || availHeroHeightDp <= 0f) {
+            return pickClosestRatio(valid, validCount, DEFAULT_SPLIT_RATIO);
+        }
+
+        float maxVisibleW = 0f;
+        for (int i = 0; i < validCount; i++) {
+            float w = computeVisibleMediaWidthDp(
+                    valid[i], feedWidthDp, availHeroHeightDp, spreadDp, mediaAspectRatio);
+            if (w > maxVisibleW) {
+                maxVisibleW = w;
+            }
+        }
+
+        // Valid ratios are sorted ascending (0.25 -> 0.75): pick the smallest left pane that still
+        // shows >= 92% of the largest visible media width so no black space is wasted on the left.
+        final float thresholdW = maxVisibleW * MEDIA_FIT_TOLERANCE;
+        for (int i = 0; i < validCount; i++) {
+            float w = computeVisibleMediaWidthDp(
+                    valid[i], feedWidthDp, availHeroHeightDp, spreadDp, mediaAspectRatio);
+            if (w >= thresholdW) {
+                return valid[i];
+            }
+        }
+        return valid[validCount - 1];
     }
 
     /**
@@ -315,17 +402,17 @@ public final class OneCardBookSpread {
     }
 
     /**
-     * Decides whether a media post should use Book-Spread without shrinking the image/video or
-     * cramping the right text column. Only portrait media ({@code <= 0.85}) splits side-by-side;
-     * square and landscape media stay full-width stacked so titles and captions flow cleanly.
-     * Uses {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or showing the top
-     * or bottom bar never flips the same post between split and stacked.
+     * Decides whether a media post should use Book-Spread in {@link BookSpreadMode#AUTO} without
+     * shrinking the image/video or cramping the right text column. Only portrait media
+     * ({@code <= 0.85}) splits side-by-side in Auto; square and landscape media stay full-width
+     * stacked. Uses {@code stablePageHeightDp} (with collapsible bars hidden) so hiding or showing
+     * the top or bottom bar never flips the same post between split and stacked.
      */
     static boolean shouldSplitMedia(float aspectRatio, float feedWidthDp, float stablePageHeightDp,
                                     float spreadDp, float glowTopGapDp, float glowBottomGapDp,
                                     float columnTopPadDp, float columnBottomPadDp) {
         if (aspectRatio <= 0f || aspectRatio > MAX_MEDIA_SPLIT_ASPECT_RATIO) {
-            // Keep unknown, square, and landscape media full-width stacked.
+            // Keep unknown, square, and landscape media full-width stacked in Auto mode.
             return false;
         }
         final float safeSpread = Math.max(0f, spreadDp);
@@ -333,9 +420,8 @@ public final class OneCardBookSpread {
         final float splitAvailH = computeSplitAvailHeroHeightDp(
                 stablePageHeightDp, safeSpread, columnTopPadDp, columnBottomPadDp);
         final float leftFraction = getLeftFraction(
-                false, false, aspectRatio, feedWidthDp, splitAvailH, safeSpread);
-        final float rightClearance = computeRightClearanceDp(safeSpread);
-        final float splitHeroW = feedWidthDp * leftFraction - sideMargin - rightClearance;
+                BookSpreadMode.AUTO, false, false, aspectRatio, feedWidthDp, splitAvailH, safeSpread);
+        final float splitHeroW = computeLeftHeroWidthDp(leftFraction, feedWidthDp, safeSpread);
         if (splitHeroW < MIN_MEDIA_HERO_WIDTH_DP) {
             return false;
         }
@@ -354,7 +440,7 @@ public final class OneCardBookSpread {
 
     /**
      * Computes exact horizontal split bounds in pixels, or {@code null} if either page would be
-     * too cramped to stay spacious. When a narrow portrait hero has spare width on the left page,
+     * too cramped to stay readable. When a narrow portrait hero has spare width on the left page,
      * {@code leftStartX} shifts right up to {@code leftExtraRightPx} so the hero is centered at
      * {@code spineX / 2} with an unclipped glow on both sides; wider media smoothly reclaims that
      * inset down to {@code 0} so it never loses a pixel of width.
@@ -374,7 +460,6 @@ public final class OneCardBookSpread {
 
         final float sideMarginDp = OneCardFeedPatch.SIDE_MARGIN_DP;
         final float minHeroWidthDp = isCardHero ? MIN_CARD_HERO_WIDTH_DP : MIN_MEDIA_HERO_WIDTH_DP;
-        final float minCommentWidthDp = getMinCommentWidthDp(totalWidthDp);
         final int sideMarginPx = Math.round(sideMarginDp * density);
         final int spineX = Math.round(totalWidthPx * leftFraction);
 
@@ -395,7 +480,7 @@ public final class OneCardBookSpread {
         final int commentRight = rightEndX - sideMarginPx;
 
         if (heroWidthPx < minHeroWidthDp * density
-                || (commentRight - commentLeft) < minCommentWidthDp * density) {
+                || (commentRight - commentLeft) < MIN_READABLE_COMMENT_WIDTH_DP * density) {
             return null;
         }
         return new SplitGeometry(leftStartX, leftMeasureWidth, spineX,

@@ -233,9 +233,9 @@ public class FeedPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     Settings.ONE_CARD_FEED
             ));
-            addIndentedPreference(group, new BooleanSettingPreference(
+            addIndentedPreference(group, new CustomDialogListPreference(
                     context,
-                    Settings.ONE_CARD_BOOK_SPREAD
+                    Settings.ONE_CARD_BOOK_SPREAD_MODE
             ));
         }
 

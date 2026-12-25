@@ -32,6 +32,7 @@ import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassSearchBu
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassStrength;
 import app.morphe.extension.reddit.patches.GlassNavigationBarPatch.GlassStyle;
 import app.morphe.extension.reddit.patches.HideNavigationButtonsPatch;
+import app.morphe.extension.reddit.patches.OneCardBookSpread.BookSpreadMode;
 import app.morphe.extension.reddit.patches.PermanentNsfwPatch;
 import app.morphe.extension.reddit.patches.PostSidePanelPatch.FeedDim;
 import app.morphe.extension.reddit.patches.PostSidePanelPatch.PanelWidth;
@@ -109,7 +110,7 @@ public class Settings extends BaseSettings {
     public static final EnumSetting<ScrollSpeed> FEED_AUTO_SCROLL_SPEED = new EnumSetting<>("morphe_feed_auto_scroll_speed", ScrollSpeed.MEDIUM, parent(FEED_AUTO_SCROLL));
     public static final BooleanSetting SNAP_FEED_SCROLL = new BooleanSetting("morphe_snap_feed_scroll", FALSE);
     public static final BooleanSetting ONE_CARD_FEED = new BooleanSetting("morphe_one_card_feed", FALSE, true);
-    public static final BooleanSetting ONE_CARD_BOOK_SPREAD = new BooleanSetting("morphe_one_card_book_spread", TRUE, parent(ONE_CARD_FEED));
+    public static final EnumSetting<BookSpreadMode> ONE_CARD_BOOK_SPREAD_MODE = new EnumSetting<>("morphe_one_card_book_spread_mode", BookSpreadMode.AUTO, parent(ONE_CARD_FEED));
     public static final BooleanSetting FEED_CARDS = new BooleanSetting("morphe_feed_cards", FALSE, true);
     public static final EnumSetting<CardStyle> FEED_CARDS_STYLE = new EnumSetting<>("morphe_feed_cards_style", CardStyle.DEFAULT, true, parent(FEED_CARDS));
     public static final EnumSetting<AmbientArea> FEED_CARDS_AMBIENT_AREA = new EnumSetting<>("morphe_feed_cards_ambient_area", AmbientArea.BOTH, new AmbientStyleAvailability());
@@ -332,6 +333,7 @@ public class Settings extends BaseSettings {
 
     private static final StringSetting DEPRECATED_FEED_CARDS_AMBIENT_SPEED = new StringSetting("morphe_feed_cards_ambient_speed", "");
     private static final StringSetting DEPRECATED_FEED_CARDS_AMBIENT_SPREAD = new StringSetting("morphe_feed_cards_ambient_spread", "");
+    private static final BooleanSetting DEPRECATED_ONE_CARD_BOOK_SPREAD = new BooleanSetting("morphe_one_card_book_spread", TRUE);
     private static final BooleanSetting DEPRECATED_HIDE_ANSWERS_BUTTON = new BooleanSetting("morphe_hide_answers_button", FALSE, true);
     private static final BooleanSetting DEPRECATED_HIDE_CHAT_BUTTON = new BooleanSetting("morphe_hide_chat_button", FALSE, true);
     private static final BooleanSetting DEPRECATED_HIDE_CREATE_BUTTON = new BooleanSetting("morphe_hide_create_button", FALSE, true);
@@ -392,6 +394,12 @@ public class Settings extends BaseSettings {
         migrateOldSettingToNew(DEPRECATED_HIDE_RECOMMENDED_COMMUNITIES_SHELF, HIDE_COMMUNITIES_SHELF);
         migrateOldSettingToNew(DEPRECATED_HIDE_TRENDING_TODAY_SHELF, HIDE_TRENDING_SHELVES);
         migrateOldSettingToNew(DEPRECATED_SANITIZE_URL_QUERY, SANITIZE_SHARING_LINKS);
+        if (!DEPRECATED_ONE_CARD_BOOK_SPREAD.get()) {
+            if (ONE_CARD_BOOK_SPREAD_MODE.isSetToDefault()) {
+                ONE_CARD_BOOK_SPREAD_MODE.save(BookSpreadMode.OFF);
+            }
+            DEPRECATED_ONE_CARD_BOOK_SPREAD.resetToDefault();
+        }
         if (DEPRECATED_SHOW_VIEW_COUNT.get()) {
             VIEW_COUNT.save(ViewCount.SHOW);
             DEPRECATED_SHOW_VIEW_COUNT.resetToDefault();

@@ -319,7 +319,7 @@ public final class OneCardFeedPatch {
     private static int layoutTick;
     private static boolean layoutBumpPosted;
     private static float lastConfiguredSpreadDp = -1f;
-    private static boolean lastBookSpreadEnabled = Settings.ONE_CARD_BOOK_SPREAD.get();
+    private static OneCardBookSpread.BookSpreadMode lastBookSpreadMode = getBookSpreadMode();
 
     // Bottom navigation bar auto-hide state (main thread).
     private static boolean navBarHidden;
@@ -406,8 +406,13 @@ public final class OneCardFeedPatch {
         return ENABLED && isPatchIncluded();
     }
 
+    static OneCardBookSpread.BookSpreadMode getBookSpreadMode() {
+        OneCardBookSpread.BookSpreadMode mode = Settings.ONE_CARD_BOOK_SPREAD_MODE.get();
+        return mode != null ? mode : OneCardBookSpread.BookSpreadMode.AUTO;
+    }
+
     static boolean isBookSpreadEnabled() {
-        return Settings.ONE_CARD_BOOK_SPREAD.get();
+        return getBookSpreadMode() != OneCardBookSpread.BookSpreadMode.OFF;
     }
 
     static boolean isTrackingFeeds() {
@@ -804,14 +809,14 @@ public final class OneCardFeedPatch {
         try {
             OneCardFeedDock.onMainActivityResumed(activity);
             final float configuredSpread = AmbientCardLight.getConfiguredSpreadDp();
-            final boolean bookSpread = isBookSpreadEnabled();
+            final OneCardBookSpread.BookSpreadMode bookSpreadMode = getBookSpreadMode();
             final boolean spreadChanged = lastConfiguredSpreadDp >= 0f && configuredSpread != lastConfiguredSpreadDp;
-            if (spreadChanged || bookSpread != lastBookSpreadEnabled) {
+            if (spreadChanged || bookSpreadMode != lastBookSpreadMode) {
                 postLayoutBump();
                 AmbientCardLight.requestRedraw();
             }
             lastConfiguredSpreadDp = configuredSpread;
-            lastBookSpreadEnabled = bookSpread;
+            lastBookSpreadMode = bookSpreadMode;
             recomputePageMetrics(true);
             scheduleDockRefresh();
         } catch (Exception ex) {
@@ -1196,11 +1201,11 @@ public final class OneCardFeedPatch {
             lastPostRef = postSection;
             lastPostInfo = info;
             lastConfiguredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
-            lastBookSpreadEnabled = isBookSpreadEnabled();
+            lastBookSpreadMode = getBookSpreadMode();
 
             final PageMetrics metrics = getPageMetrics();
             final float spreadDp = computeEffectiveGlowSpreadDp(lastConfiguredSpreadDp, metrics);
-            final boolean isSplit = shouldUseBookSpread(info, metrics, lastConfiguredSpreadDp, lastBookSpreadEnabled);
+            final boolean isSplit = shouldUseBookSpread(info, metrics, lastConfiguredSpreadDp, lastBookSpreadMode);
             final boolean canShow = canShowTopComments(info, metrics, spreadDp, isSplit);
 
             if (fullId != null) {
@@ -1219,7 +1224,7 @@ public final class OneCardFeedPatch {
 
             final Boolean hasVisual = info.hasMedia || info.hasFlex;
             final Boolean splitActive = isSplit
-                    && isSplitLayoutActive(info, metrics, lastConfiguredSpreadDp, spreadDp);
+                    && isSplitLayoutActive(info, metrics, lastConfiguredSpreadDp, spreadDp, lastBookSpreadMode);
             for (int i = 0; i < sections.size(); i++) {
                 Object section = unwrapSection(sections.get(i));
                 if (section instanceof TitleSection || section instanceof BodyTextSection) {
@@ -1282,8 +1287,8 @@ public final class OneCardFeedPatch {
 
     /**
      * Injection point. Wraps the post Column's {@code MeasurePolicy} with
-     * {@link OneCardBookSpread.BookSpreadMeasurePolicy} on wide horizontal screens when splitting
-     * keeps the post and its media spacious and unshrunk.
+     * {@link OneCardBookSpread.BookSpreadMeasurePolicy} on wide horizontal screens according to
+     * the user's {@link OneCardBookSpread.BookSpreadMode} setting.
      */
     public static Object getColumnMeasurePolicy(Object policy, @Nullable Object postSection) {
         if (!isEnabled() || !(policy instanceof OneCardBookSpread.MeasurePolicyAccess)) {
@@ -1296,13 +1301,14 @@ public final class OneCardFeedPatch {
         try {
             final PageMetrics metrics = getPageMetrics();
             final float configuredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
-            if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, isBookSpreadEnabled())) {
+            final OneCardBookSpread.BookSpreadMode mode = getBookSpreadMode();
+            if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, mode)) {
                 OneCardBookSpread.clearSplitLayout(info.fullId);
                 return policy;
             }
 
             final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
-            final SplitSizing sizing = computeStableSplitSizing(info, metrics, configuredSpreadDp);
+            final SplitSizing sizing = computeStableSplitSizing(info, metrics, configuredSpreadDp, mode);
             final float density = getSafeDensity();
             final float commentWidthDp = OneCardBookSpread.estimateCommentWidthDp(
                     metrics.feedWidthDp, sizing.leftFraction(), spreadDp, density,
@@ -1337,7 +1343,8 @@ public final class OneCardFeedPatch {
      * portrait media never gets squeezed when the top or bottom bar hides or reappears.
      */
     private static SplitSizing computeStableSplitSizing(PostLayoutInfo info, PageMetrics metrics,
-                                                        float configuredSpreadDp) {
+                                                        float configuredSpreadDp,
+                                                        OneCardBookSpread.BookSpreadMode mode) {
         final float stableH = metrics.stablePageHeightDp;
         final boolean stableCompact = stableH < COMPACT_PAGE_HEIGHT_DP;
         final boolean stableTight = stableH < TIGHT_PAGE_HEIGHT_DP;
@@ -1347,7 +1354,7 @@ public final class OneCardFeedPatch {
                 stableH, stableSpreadDp,
                 getColumnTopPadDp(stableCompact), getColumnBottomPadDp(stableCompact));
         final float leftFraction = OneCardBookSpread.getLeftFraction(
-                info.isCardHero, info.isCompactCardHero(), info.mediaAspectRatio,
+                mode, info.isCardHero, info.isCompactCardHero(), info.mediaAspectRatio,
                 metrics.feedWidthDp, availHeroHeightDp, stableSpreadDp);
         final float naturalHeroWidthDp = !info.isCardHero && info.mediaAspectRatio > 0f
                 ? availHeroHeightDp * info.mediaAspectRatio
@@ -1356,15 +1363,29 @@ public final class OneCardFeedPatch {
     }
 
     /**
-     * Evaluates whether a post should use Book-Spread split. Text posts, title-only posts, and
-     * web-link cards stay full-width stacked so headlines, URLs, and paragraphs never break into
-     * choppy narrow lines. Portrait media sizing is checked strictly against
-     * {@code metrics.stablePageHeightDp} (collapsible bars hidden) so showing or hiding the top or
-     * bottom bar never flips a post between split and stacked.
+     * Evaluates whether a post should use Book-Spread split:
+     * <ul>
+     *   <li>{@link OneCardBookSpread.BookSpreadMode#OFF}: never splits (always stacked).</li>
+     *   <li>{@link OneCardBookSpread.BookSpreadMode#ALWAYS}: splits every eligible post on wide
+     *       horizontal screens using the best discrete ratio.</li>
+     *   <li>{@link OneCardBookSpread.BookSpreadMode#AUTO}: splits portrait media ({@code <= 0.85})
+     *       while keeping square/landscape media, text posts, and web-link cards full-width stacked.</li>
+     * </ul>
+     * Media sizing is checked strictly against {@code metrics.stablePageHeightDp} so showing or
+     * hiding the top or bottom bar never flips a post between split and stacked.
      */
     static boolean shouldUseBookSpread(PostLayoutInfo info, PageMetrics metrics,
-                                       float configuredSpreadDp, boolean bookSpreadEnabled) {
-        if (!bookSpreadEnabled || !metrics.bookSpreadWindow || !info.canBookSpread || info.isCardHero) {
+                                       float configuredSpreadDp,
+                                       OneCardBookSpread.BookSpreadMode mode) {
+        if (mode == OneCardBookSpread.BookSpreadMode.OFF
+                || !metrics.bookSpreadWindow
+                || !info.canBookSpread) {
+            return false;
+        }
+        if (mode == OneCardBookSpread.BookSpreadMode.ALWAYS) {
+            return true;
+        }
+        if (info.isCardHero) {
             return false;
         }
         final float stableH = metrics.stablePageHeightDp;
@@ -1387,11 +1408,12 @@ public final class OneCardFeedPatch {
      *         Book-Spread split (both eligible and wide enough for the right-pane comment column).
      */
     private static boolean isSplitLayoutActive(PostLayoutInfo info, PageMetrics metrics,
-                                               float configuredSpreadDp, float spreadDp) {
-        if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, isBookSpreadEnabled())) {
+                                               float configuredSpreadDp, float spreadDp,
+                                               OneCardBookSpread.BookSpreadMode mode) {
+        if (!shouldUseBookSpread(info, metrics, configuredSpreadDp, mode)) {
             return false;
         }
-        final SplitSizing sizing = computeStableSplitSizing(info, metrics, configuredSpreadDp);
+        final SplitSizing sizing = computeStableSplitSizing(info, metrics, configuredSpreadDp, mode);
         return OneCardBookSpread.estimateCommentWidthDp(
                 metrics.feedWidthDp, sizing.leftFraction(), spreadDp, getSafeDensity(),
                 info.isCardHero, sizing.naturalHeroWidthDp()) > 0f;
@@ -1558,7 +1580,7 @@ public final class OneCardFeedPatch {
         // hero so it can expand vertically while keeping the glow unclipped and above the dock.
         final float configuredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
         final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
-        final boolean isSplit = isSplitLayoutActive(info, metrics, configuredSpreadDp, spreadDp);
+        final boolean isSplit = isSplitLayoutActive(info, metrics, configuredSpreadDp, spreadDp, getBookSpreadMode());
         final float topPad = getHeroTopPadDp(spreadDp, metrics, isSplit);
         final float bottomPad = getHeroBottomPadDp(spreadDp, metrics, isSplit);
         Object result = applyWeight(modifier, 1f, false);
@@ -1598,7 +1620,7 @@ public final class OneCardFeedPatch {
         final boolean isWeighted = section == info.weightedCardSection;
         final float configuredSpreadDp = AmbientCardLight.getConfiguredSpreadDp();
         final float spreadDp = computeEffectiveGlowSpreadDp(configuredSpreadDp, metrics);
-        final boolean isSplit = isSplitLayoutActive(info, metrics, configuredSpreadDp, spreadDp);
+        final boolean isSplit = isSplitLayoutActive(info, metrics, configuredSpreadDp, spreadDp, getBookSpreadMode());
         final float outerTopGap = getHeroTopPadDp(spreadDp, metrics, isSplit);
         final float outerBottomGap = getHeroBottomPadDp(spreadDp, metrics, isSplit);
         final float innerVPad = metrics.compact
